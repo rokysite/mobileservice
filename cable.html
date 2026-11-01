@@ -1,0 +1,1172 @@
+<!DOCTYPE html>
+<html lang="bn">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>ISP Fiber Network System</title>
+  <!-- Vis.js for Network Diagram -->
+  <script type="text/javascript" src="https://unpkg.com/vis-network/standalone/umd/vis-network.min.js"></script>
+  <style>
+    /* পুরো বডির ফন্ট সাইজ একটু বাড়িয়ে দেওয়া হয়েছে */
+    body { font-family: 'SolaimanLipi', Arial, sans-serif; margin: 0; padding: 0; background: #ffffff; height: 100vh; display: flex; flex-direction: column; overflow: hidden; color: #1e293b; font-size: 15px; }
+    .view-section { display: none; width: 100%; height: 100%; box-sizing: border-box; }
+    .active-view { display: flex; }
+    
+    /* Login View */
+    #login-view { justify-content: center; align-items: center; padding: 20px; background: #f8fafc; color: #1e293b; overflow-y: auto; }
+    .login-card { text-align: center; background: #ffffff; padding: 32px; border-radius: 16px; box-shadow: 0 10px 30px rgba(0,0,0,0.12); width: 100%; max-width: 440px; border: 1px solid #e2e8f0; box-sizing: border-box; }
+    .login-card h2 { margin-top: 0; margin-bottom: 20px; font-size: 24px; border-bottom: 2px solid #f1f5f9; padding-bottom: 10px; color: #0f172a; }
+    .login-card .form-group { margin-bottom: 16px; text-align: left; }
+    .login-card label { font-size: 14px; font-weight: bold; color: #475569; display: block; margin-bottom: 6px; }
+    .login-card input { width: 100%; padding: 11px 14px; box-sizing: border-box; background: #f8fafc; border: 1px solid #cbd5e1; color: #1e293b; border-radius: 8px; font-size: 15px; }
+
+    /* Home View */
+    #home-view { justify-content: flex-start; align-items: center; padding-top: 15px; background: #f8fafc; color: #1e293b; overflow-y: auto; }
+    .home-card { text-align: center; background: #ffffff; padding: 24px; border-radius: 14px; box-shadow: 0 4px 15px rgba(0,0,0,0.08); width: 95%; max-width: 400px; border: 1px solid #e2e8f0; }
+    .home-card h2 { margin-top: 0; margin-bottom: 18px; font-size: 20px; border-bottom: 2px solid #f1f5f9; padding-bottom: 10px; color: #0f172a; }
+    .home-btn { display: block; width: 100%; padding: 11px; margin-bottom: 10px; font-size: 15px; font-weight: bold; border-radius: 8px; color: white; border: none; cursor: pointer; text-align: center; transition: all 0.3s ease; }
+    .home-btn:hover { opacity: 0.9; }
+    
+    /* Input View */
+    #input-view { justify-content: flex-start; align-items: center; padding-top: 10px; background: #f8fafc; overflow-y: auto; }
+    .input-card { background: #ffffff; color: #1e293b; padding: 16px; border-radius: 12px; box-shadow: 0 4px 15px rgba(0,0,0,0.08); width: 100%; max-width: 500px; margin: auto; border: 1px solid #e2e8f0; box-sizing: border-box; }
+    .input-card h2 { margin-top: 0; font-size: 18px; border-bottom: 1px solid #e2e8f0; padding-bottom: 8px; margin-bottom: 12px; text-align: center; color: #0f172a; }
+    
+    .form-grid {
+      display: grid;
+      grid-template-columns: 1fr 1fr;
+      gap: 8px 10px;
+    }
+    .form-group { margin-bottom: 4px; }
+    .form-group.full-width { grid-column: span 2; }
+    .form-group label { display: block; font-weight: bold; margin-bottom: 4px; color: #475569; font-size: 13px; }
+    .form-group input, .form-group select { width: 100%; padding: 8px 10px; box-sizing: border-box; background: #f8fafc; border: 1px solid #cbd5e1; color: #1e293b; border-radius: 6px; font-size: 14px; }
+    .form-group input:focus, .form-group select:focus { border-color: #3b82f6; outline: none; background: #fff; }
+    
+    .action-btn-row {
+      display: grid;
+      grid-template-columns: 2fr 1fr 1fr;
+      gap: 8px;
+      margin-top: 12px;
+    }
+
+    .bottom-btn-row {
+      display: grid;
+      grid-template-columns: 1fr 1fr;
+      gap: 8px;
+      margin-top: 8px;
+    }
+    
+    /* Diagram View */
+    #diagram-view { flex-direction: column; height: 100vh; overflow: hidden; position: relative; background: #ffffff; }
+    
+    .top-bar { background: #ffffff; padding: 8px 12px; display: flex; gap: 10px; align-items: center; justify-content: space-between; border-bottom: 1px solid #e2e8f0; z-index: 100; }
+    .top-bar-left { display: flex; gap: 8px; align-items: center; }
+    
+    #network-container { flex: 1; width: 100%; height: calc(100vh - 50px); background: #ffffff; position: relative; }
+    
+    /* Search Input */
+    .search-box { padding: 7px 10px; border-radius: 6px; border: 1px solid #cbd5e1; background: #f8fafc; color: #1e293b; font-size: 14px; width: 200px; }
+    .search-box::placeholder { color: #94a3b8; }
+
+    /* হামবার্গ মেনু স্টাইল */
+    .hamburger-menu { display: none; position: relative; }
+    .hamburger-btn { background: #334155; color: white; border: none; padding: 6px 12px; font-size: 16px; border-radius: 6px; cursor: pointer; }
+    .dropdown-content {
+      display: none;
+      position: absolute;
+      top: 100%;
+      left: 0;
+      background-color: #ffffff;
+      min-width: 180px;
+      box-shadow: 0px 8px 20px rgba(0,0,0,0.2);
+      border-radius: 8px;
+      border: 1px solid #e2e8f0;
+      z-index: 9999;
+      padding: 8px;
+      box-sizing: border-box;
+      margin-top: 4px;
+    }
+    .dropdown-content button, .dropdown-content span {
+      display: block;
+      width: 100%;
+      text-align: left;
+      padding: 8px 10px;
+      margin-bottom: 5px;
+      box-sizing: border-box;
+      font-size: 14px;
+    }
+    .dropdown-content.show { display: block; }
+
+    /* পপআপ ইনফো বার ফন্ট বড় করা হয়েছে */
+    #nodePopup {
+      position: absolute;
+      top: 10px;
+      left: 50%;
+      transform: translateX(-50%);
+      display: none;
+      background: #ffffff;
+      border: 1px solid #cbd5e1;
+      box-shadow: 0 4px 15px rgba(0,0,0,0.12);
+      border-radius: 8px;
+      padding: 10px 16px;
+      z-index: 1000;
+      width: max-content;
+      max-width: 95%;
+      font-size: 14px;
+      line-height: 1.5;
+      color: #0f172a;
+      text-align: center;
+    }
+    #nodePopup h4 { margin: 0 0 4px 0; color: #1d4ed8; font-size: 16px; display: inline-block; font-weight: bold; }
+    
+    .popup-btn-grid {
+      display: inline-flex;
+      gap: 6px;
+      margin-left: 12px;
+      vertical-align: middle;
+    }
+
+    #popupContent {
+      display: inline-block;
+      margin-left: 10px;
+      font-size: 13px;
+      color: #334155;
+    }
+
+    /* Edit Modal Overlay */
+    #editModal {
+      position: fixed;
+      top: 0; left: 0; width: 100%; height: 100%;
+      background: rgba(0, 0, 0, 0.5);
+      backdrop-filter: blur(4px);
+      display: none;
+      justify-content: center;
+      align-items: center;
+      z-index: 3000;
+      padding: 10px;
+      box-sizing: border-box;
+    }
+    .edit-card {
+      background: #ffffff;
+      color: #1e293b;
+      padding: 18px;
+      border-radius: 12px;
+      width: 100%;
+      max-width: 440px;
+      box-shadow: 0 15px 30px rgba(0,0,0,0.2);
+      border: 1px solid #e2e8f0;
+      max-height: 90vh;
+      overflow-y: auto;
+    }
+
+    .role-badge {
+      background: #0ea5e9;
+      color: white;
+      padding: 4px 8px;
+      border-radius: 6px;
+      font-size: 13px;
+      font-weight: bold;
+      text-align: center;
+    }
+
+    /* বাটন ফন্ট সাইজ বড় করা হয়েছে */
+    .btn { background: #3b82f6; color: white; border: none; padding: 7px 12px; cursor: pointer; border-radius: 6px; font-weight: bold; font-size: 13px; text-align: center; transition: all 0.2s; touch-action: manipulation; }
+    .btn:hover { background: #2563eb; }
+    .btn-danger { background: #ef4444; }
+    .btn-danger:hover { background: #dc2626; }
+    .btn-warning { background: #f59e0b; color: white; }
+    .btn-warning:hover { background: #d97706; }
+    .btn-success { background: #10b981; }
+    .btn-success:hover { background: #059669; }
+    .btn-dark { background: #334155; }
+    .btn-dark:hover { background: #1e293b; }
+    .btn-sm { padding: 5px 8px; font-size: 12px; }
+
+    @media(max-width: 768px) {
+      .top-bar { padding: 6px 10px; gap: 6px; }
+      .desktop-nav { display: none !important; }
+      .hamburger-menu { display: inline-block; }
+      .search-box { width: 150px; font-size: 13px; }
+      
+      #nodePopup {
+        font-size: 12px;
+        padding: 6px 10px;
+      }
+      #popupContent {
+        display: block;
+        margin-left: 0;
+        margin-top: 4px;
+        font-size: 12px;
+      }
+      .popup-btn-grid {
+        display: flex;
+        justify-content: center;
+        margin-left: 0;
+        margin-top: 6px;
+      }
+    }
+  </style>
+</head>
+<body>
+
+  <!-- ১. লগইন পেজ -->
+  <div id="login-view" class="view-section active-view">
+    <div class="login-card">
+      <h2>সিস্টেম লগইন</h2>
+      <div class="form-group">
+        <label>ইউজারনেম:</label>
+        <input type="text" id="loginUsername" placeholder="আপনার ইউজারনেম দিন">
+      </div>
+      <div class="form-group">
+        <label>পাসওয়ার্ড:</label>
+        <input type="password" id="loginPassword" placeholder="আপনার পাসওয়ার্ড দিন">
+      </div>
+      <button class="btn" style="width: 100%; padding: 11px; font-size: 15px; margin-top: 8px;" onclick="handleLogin()">লগইন করুন</button>
+      <p id="loginError" style="color: red; font-size: 13px; margin-top: 10px; display: none;"></p>
+    </div>
+  </div>
+
+  <!-- ২. হোম পেজ -->
+  <div id="home-view" class="view-section">
+    <div class="home-card">
+      <h2>আইএসপি ফাইবার নেটওয়ার্ক ম্যানেজমেন্ট</h2>
+      <button class="home-btn btn" onclick="checkPermissionAndSwitch('input-view')">➕ পোল বা বাসা ইনপুট পেজ</button>
+      <button class="home-btn btn btn-success" onclick="switchView('diagram-view')">📊 লাইভ ডায়াগ্রাম ভিউ</button>
+      <button class="home-btn btn btn-danger" onclick="logout()" style="margin-top: 15px; font-size: 13px; padding: 8px;">🚪 লগআউট</button>
+    </div>
+  </div>
+
+  <!-- ৩. ইনপুট পেজ -->
+  <div id="input-view" class="view-section">
+    <div class="input-card">
+      <h2>পোল বা ফাইবার ক্যাবল ইনপুট</h2>
+      <form id="poleInputForm" onsubmit="event.preventDefault(); savePole();">
+        <div class="form-grid">
+          <div class="form-group full-width">
+            <label>পোলের নাম / কাস্টমার নাম:</label>
+            <input type="text" id="poleName" placeholder="যেমন: পোল-৩ অথবা রহিমের বাসা" required>
+          </div>
+          <div class="form-group full-width">
+            <label>আগের পোল (উৎস পোল):</label>
+            <select id="parentPoleId">
+              <option value="ROOT">অফিস রুম (মূল উৎস OLT)</option>
+            </select>
+          </div>
+          <div class="form-group">
+            <label>তারের দূরত্ব (মিটার):</label>
+            <input type="number" id="distanceMeters" value="100">
+          </div>
+          <div class="form-group">
+            <label>লাইনের ধরন:</label>
+            <select id="lineType">
+              <option value="Main">Main Line (মেইন)</option>
+              <option value="Branch">Branch Line (সাব/শাখা)</option>
+            </select>
+          </div>
+          <div class="form-group">
+            <label>গ্রাহকের নাম (ঐচ্ছিক):</label>
+            <input type="text" id="customerName" placeholder="গ্রাহকের নাম">
+          </div>
+          <div class="form-group">
+            <label>কোর সংখ্যা:</label>
+            <input type="number" id="coreCount" value="4">
+          </div>
+          <div class="form-group">
+            <label>লেজার তথ্য (Laser Info):</label>
+            <input type="text" id="laserInfo" placeholder="যেমন: Port-1">
+          </div>
+          <div class="form-group">
+            <label>পিএলসি (PLC Splitter):</label>
+            <input type="text" id="plcInfo" placeholder="যেমন: 1:8">
+          </div>
+        </div>
+
+        <div class="action-btn-row">
+          <button type="submit" class="btn btn-success" id="saveBtn">💾 সেভ করুন</button>
+          <button type="button" class="btn btn-warning" onclick="resetForm()">🔄 রিসেট</button>
+          <button type="button" class="btn btn-danger" onclick="cancelInput()">❌ বাতিল</button>
+        </div>
+
+        <div class="bottom-btn-row">
+          <button type="button" class="btn btn-dark" onclick="switchView('home-view')">🏠 হোম</button>
+          <button type="button" class="btn" onclick="switchView('diagram-view')">📊 ডায়াগ্রাম</button>
+        </div>
+      </form>
+    </div>
+  </div>
+
+  <!-- ৪. ডায়াগ্রাম ভিউ পেজ -->
+  <div id="diagram-view" class="view-section">
+    <div class="top-bar">
+      <!-- পিসির জন্য সাধারণ বাটন গ্রুপ -->
+      <div class="top-bar-left desktop-nav" style="display: flex; gap: 8px; align-items: center;">
+        <button class="btn btn-dark" onclick="switchView('home-view')">🏠 হোম</button>
+        <button class="btn btn-danger" onclick="logout()">🚪 লগআউট</button>
+        <button class="btn" id="topAddBtn" onclick="checkPermissionAndSwitch('input-view')">+ নতুন পোল</button>
+        <span id="currentRoleBadge" class="role-badge">ইউজার</span>
+      </div>
+
+      <!-- মোবাইলের জন্য হামবার্গ মেনু -->
+      <div class="hamburger-menu">
+        <button class="hamburger-btn" onclick="toggleHamburgerMenu()">☰ মেনু</button>
+        <div id="hamburgerDropdown" class="dropdown-content">
+          <button class="btn btn-dark" onclick="switchView('home-view')">🏠 হোম</button>
+          <button class="btn btn-danger" onclick="logout()">🚪 লগআউট</button>
+          <button class="btn" id="mobileAddBtn" onclick="checkPermissionAndSwitch('input-view')">+ নতুন পোল</button>
+          <div style="padding: 4px 0;"><span id="mobileRoleBadge" class="role-badge" style="display:block;">ইউজার</span></div>
+        </div>
+      </div>
+
+      <input type="text" id="searchPoleInput" class="search-box" placeholder="🔍 পোল বা কাস্টমার খুঁজুন..." onkeyup="filterNetwork()">
+      <span style="color: #64748b; font-size: 13px;" class="desktop-nav">পোলে ক্লিক করলে তথ্য দেখাবে</span>
+    </div>
+
+    <div id="network-container">
+      <div id="mynetwork" style="width:100%; height:100%;"></div>
+      
+      <!-- পপআপ ইনফো বার -->
+      <div id="nodePopup">
+        <h4 id="popupTitle">পোল তথ্য</h4>
+        <div id="popupContent">তথ্য লোড হচ্ছে...</div>
+        <div class="popup-btn-grid">
+          <button class="btn btn-sm btn-success" id="addChildBtn" onclick="checkPermissionAndAddChild()">+ যোগ</button>
+          <button class="btn btn-sm btn-warning" id="editBtn" onclick="checkPermissionAndEdit()">✏️ এডিট</button>
+          <button class="btn btn-sm btn-danger" id="deleteBtn" onclick="deleteSelectedPole()">🗑️ ডিলিট</button>
+          <button class="btn btn-sm btn-dark" onclick="closePopup()">বন্ধ</button>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <!-- এডিট মোডাল -->
+  <div id="editModal">
+    <div class="edit-card">
+      <h3 style="margin-top:0; color:#1e293b; border-bottom:1px solid #e2e8f0; padding-bottom:8px; font-size: 16px;">পোল তথ্য এডিট করুন</h3>
+      <input type="hidden" id="editPoleId">
+      <div class="form-grid">
+        <div class="form-group full-width">
+          <label>পোলের নাম / কাস্টমার নাম:</label>
+          <input type="text" id="editPoleName">
+        </div>
+        <div class="form-group">
+          <label>তারের দূরত্ব (মিটার):</label>
+          <input type="number" id="editDistance">
+        </div>
+        <div class="form-group">
+          <label>লাইনের ধরন:</label>
+          <select id="editLineType">
+            <option value="Main">Main Line (মেইন)</option>
+            <option value="Branch">Branch Line (সাব/শাখা)</option>
+          </select>
+        </div>
+        <div class="form-group">
+          <label>গ্রাহকের নাম:</label>
+          <input type="text" id="editCustomerName">
+        </div>
+        <div class="form-group">
+          <label>কোর সংখ্যা:</label>
+          <input type="number" id="editCoreCount">
+        </div>
+        <div class="form-group">
+          <label>লেজার তথ্য:</label>
+          <input type="text" id="editLaserInfo">
+        </div>
+        <div class="form-group">
+          <label>পিএলসি (PLC):</label>
+          <input type="text" id="editPlcInfo">
+        </div>
+      </div>
+      <div style="display: flex; gap: 8px; margin-top: 14px;">
+        <button class="btn btn-success" style="flex:1;" onclick="submitEditPole()">আপডেট সেভ</button>
+        <button class="btn btn-danger" style="flex:1;" onclick="closeEditModal()">বাতিল</button>
+      </div>
+    </div>
+  </div>
+
+  <script>
+    const SCRIPT_URL = "https://script.google.com/macros/s/AKfycbxgpwdnp17fraMISF1p0w6HvLEqqAZUWXaVC8_E6-dy9cAOsM71wnMGJ8rKvRaoqyQp/exec"; 
+    
+    let network = null;
+    let allData = [];
+    let selectedPoleId = null;
+    let edgesDataset = null;
+    let nodesDataset = null;
+    let currentUserRole = "public"; 
+
+    let idleTimer;
+    const IDLE_LIMIT = 10 * 60 * 1000; 
+
+    function toggleHamburgerMenu() {
+      let menu = document.getElementById('hamburgerDropdown');
+      menu.classList.toggle('show');
+    }
+
+    window.onclick = function(event) {
+      if (!event.target.matches('.hamburger-btn')) {
+        let dropdowns = document.getElementsByClassName("dropdown-content");
+        for (let i = 0; i < dropdowns.length; i++) {
+          let openDropdown = dropdowns[i];
+          if (openDropdown.classList.contains('show')) {
+            openDropdown.classList.remove('show');
+          }
+        }
+      }
+    }
+
+    function resetIdleTimer() {
+      if (!localStorage.getItem('isp_logged_in')) return;
+      
+      let expiryTime = Date.now() + IDLE_LIMIT;
+      localStorage.setItem('isp_session_expiry', expiryTime);
+      
+      clearTimeout(idleTimer);
+      idleTimer = setTimeout(() => {
+        alert("নিষ্ক্রিয় থাকার কারণে ১০ মিনিট পর আপনাকে স্বয়ংক্রয়ভাবে লগআউট করে দেওয়া হয়েছে।");
+        logout();
+      }, IDLE_LIMIT);
+    }
+
+    function checkSessionOnLoad() {
+      let isLoggedIn = localStorage.getItem('isp_logged_in');
+      let expiryTime = localStorage.getItem('isp_session_expiry');
+      
+      if (isLoggedIn === 'true' && expiryTime) {
+        let remainingTime = parseInt(expiryTime) - Date.now();
+        if (remainingTime > 0) {
+          currentUserRole = localStorage.getItem('isp_user_role') || 'public';
+          updateRoleUI();
+          
+          let lastView = localStorage.getItem('isp_current_view') || 'diagram-view';
+          switchView(lastView);
+
+          idleTimer = setTimeout(() => {
+            alert("নিষ্ক্রিয় থাকার কারণে ১০ মিনিট পর আপনাকে স্বয়ংক্রয়ভাবে লগআউট করে দেওয়া হয়েছে।");
+            logout();
+          }, remainingTime);
+
+          ['mousemove', 'mousedown', 'keypress', 'touchstart', 'scroll'].forEach(event => {
+            window.addEventListener(event, resetIdleTimer, true);
+          });
+          return;
+        }
+      }
+      logout();
+    }
+
+    window.onload = function() {
+      checkSessionOnLoad();
+    };
+
+    async function handleLogin() {
+      let u = document.getElementById('loginUsername').value.trim();
+      let p = document.getElementById('loginPassword').value.trim();
+      let errEl = document.getElementById('loginError');
+
+      if (!u || !p) {
+        errEl.innerText = "ইউজারনেম এবং পাসওয়ার্ড দিন!";
+        errEl.style.display = 'block';
+        return;
+      }
+
+      errEl.innerText = "যাচাই করা হচ্ছে...";
+      errEl.style.display = 'block';
+
+      try {
+        let res = await fetch(`${SCRIPT_URL}?action=login&username=${encodeURIComponent(u)}&password=${encodeURIComponent(p)}`);
+        let data = await res.json();
+
+        if (data.status === "success") {
+          currentUserRole = data.role; 
+          
+          localStorage.setItem('isp_logged_in', 'true');
+          localStorage.setItem('isp_user_role', currentUserRole);
+          
+          updateRoleUI();
+          
+          let targetView = 'diagram-view';
+          localStorage.setItem('isp_current_view', targetView);
+          switchView(targetView);
+
+          resetIdleTimer(); 
+
+          ['mousemove', 'mousedown', 'keypress', 'touchstart', 'scroll'].forEach(event => {
+            window.addEventListener(event, resetIdleTimer, true);
+          });
+        } else {
+          errEl.innerText = data.message;
+          errEl.style.display = 'block';
+        }
+      } catch (e) {
+        errEl.innerText = "সার্ভার সংযোগে সমস্যা হয়েছে!";
+        errEl.style.display = 'block';
+      }
+    }
+
+    function logout() {
+      clearTimeout(idleTimer);
+      localStorage.removeItem('isp_logged_in');
+      localStorage.removeItem('isp_user_role');
+      localStorage.removeItem('isp_session_expiry');
+      localStorage.removeItem('isp_current_view');
+      
+      currentUserRole = "public";
+      document.getElementById('loginUsername').value = '';
+      document.getElementById('loginPassword').value = '';
+      document.getElementById('loginError').style.display = 'none';
+      switchView('login-view');
+    }
+
+    function updateRoleUI() {
+      let badge = document.getElementById('currentRoleBadge');
+      let mobileBadge = document.getElementById('mobileRoleBadge');
+      let topAddBtn = document.getElementById('topAddBtn');
+      let mobileAddBtn = document.getElementById('mobileAddBtn');
+      let addChildBtn = document.getElementById('addChildBtn');
+      let editBtn = document.getElementById('editBtn');
+      let deleteBtn = document.getElementById('deleteBtn');
+
+      let badgeText = "ইউজার";
+      let badgeBg = "#64748b";
+      let showAdd = 'none';
+
+      if (currentUserRole === 'admin') {
+        badgeText = "👑 অ্যাডমিন";
+        badgeBg = "#dc2626";
+        showAdd = 'inline-block';
+        if(deleteBtn) deleteBtn.style.display = 'inline-block';
+      } else if (currentUserRole === 'editor') {
+        badgeText = "✍️ সাধারণ ইউজার";
+        badgeBg = "#0284c7";
+        showAdd = 'inline-block';
+        if(deleteBtn) deleteBtn.style.display = 'none';
+      } else {
+        badgeText = "👁️ পাবলিক ইউজার";
+        badgeBg = "#64748b";
+        showAdd = 'none';
+        if(deleteBtn) deleteBtn.style.display = 'none';
+      }
+
+      if(badge) { badge.innerText = badgeText; badge.style.background = badgeBg; }
+      if(mobileBadge) { mobileBadge.innerText = badgeText; mobileBadge.style.background = badgeBg; }
+      if(topAddBtn) topAddBtn.style.display = showAdd;
+      if(mobileAddBtn) mobileAddBtn.style.display = showAdd;
+      if(addChildBtn) addChildBtn.style.display = showAdd;
+      if(editBtn) editBtn.style.display = showAdd;
+    }
+
+    function checkPermissionAndSwitch(viewId) {
+      if (currentUserRole === 'public') {
+        alert('দুঃখিত! পাবলিক ইউজার হিসেবে আপনার নতুন পোল বা ক্যাবল ইনপুট করার অনুমতি নেই।');
+        return;
+      }
+      switchView(viewId);
+    }
+
+    function checkPermissionAndAddChild() {
+      if (currentUserRole === 'public') {
+        alert('দুঃখিত! পাবলিক ইউজার হিসেবে অনুমতি নেই।');
+        return;
+      }
+      openAddChildFromPopup();
+    }
+
+    function checkPermissionAndEdit() {
+      if (currentUserRole === 'public') {
+        alert('দুঃখিত! পাবলিক ইউজার হিসেবে এডিট করার অনুমতি নেই।');
+        return;
+      }
+      openEditModal();
+    }
+
+    function switchView(viewId) {
+      document.querySelectorAll('.view-section').forEach(el => el.classList.remove('active-view'));
+      let target = document.getElementById(viewId);
+      if(target) {
+        target.classList.add('active-view');
+        localStorage.setItem('isp_current_view', viewId);
+      }
+      closePopup();
+      closeEditModal();
+
+      if (viewId === 'input-view') {
+        loadParents(selectedPoleId || "ROOT");
+      } else if (viewId === 'diagram-view') {
+        setTimeout(() => {
+          loadNetworkData();
+          if (network) network.fit();
+        }, 100);
+      }
+    }
+
+    function closePopup() {
+      document.getElementById('nodePopup').style.display = 'none';
+    }
+
+    function resetForm() {
+      document.getElementById('poleInputForm').reset();
+      if (selectedPoleId) {
+        document.getElementById('parentPoleId').value = selectedPoleId;
+      }
+    }
+
+    function cancelInput() {
+      resetForm();
+      switchView('diagram-view');
+    }
+
+    async function loadParents(preSelectId = "ROOT") {
+      try {
+        let res = await fetch(SCRIPT_URL + "?action=getData");
+        let data = await res.json();
+        let parentSelect = document.getElementById('parentPoleId');
+        if(!parentSelect) return;
+        parentSelect.innerHTML = '<option value="ROOT">অফিস রুম (মূল উৎস OLT)</option>';
+        if (Array.isArray(data)) {
+          data.forEach(item => {
+            let opt = document.createElement('option');
+            opt.value = item.PoleID;
+            opt.innerText = `${item.PoleName} (${item.LineType})`;
+            parentSelect.appendChild(opt);
+          });
+        }
+        parentSelect.value = preSelectId;
+      } catch(e) {
+        console.error("Parent load failed", e);
+      }
+    }
+
+    function openAddChildFromPopup() {
+      if (!selectedPoleId) return;
+      switchView('input-view');
+      loadParents(selectedPoleId);
+      document.getElementById('poleName').focus();
+    }
+
+    async function savePole() {
+      if (currentUserRole === 'public') {
+        alert('অনুমতি নেই!');
+        return;
+      }
+
+      let poleName = document.getElementById('poleName').value;
+      let parentPoleId = document.getElementById('parentPoleId').value;
+      let distanceMeters = document.getElementById('distanceMeters').value;
+      let lineType = document.getElementById('lineType').value;
+      let customerName = document.getElementById('customerName').value;
+      let laserInfo = document.getElementById('laserInfo').value;
+      let plcInfo = document.getElementById('plcInfo').value;
+      let coreCount = document.getElementById('coreCount').value;
+
+      if (!poleName) {
+        alert('অনুগ্রহ করে পোলের নাম দিন!');
+        return;
+      }
+
+      let btn = document.getElementById('saveBtn');
+      if(btn) {
+        btn.innerText = 'সেভ হচ্ছে...';
+        btn.disabled = true;
+      }
+
+      try {
+        let url = SCRIPT_URL + `?action=add&poleName=${encodeURIComponent(poleName)}&parentPoleId=${encodeURIComponent(parentPoleId)}&distanceMeters=${distanceMeters}&lineType=${encodeURIComponent(lineType)}&customerName=${encodeURIComponent(customerName)}&laserInfo=${encodeURIComponent(laserInfo)}&plcInfo=${encodeURIComponent(plcInfo)}&coreCount=${coreCount}`;
+        
+        let res = await fetch(url);
+        let result = await res.json();
+        if(result.status === "success") {
+          let revealedNodes = JSON.parse(sessionStorage.getItem('isp_revealed_nodes') || '[]');
+          if (parentPoleId && parentPoleId !== 'ROOT' && !revealedNodes.includes(parentPoleId)) {
+            revealedNodes.push(parentPoleId);
+            sessionStorage.setItem('isp_revealed_nodes', JSON.stringify(revealedNodes));
+          }
+
+          resetForm();
+          if(btn) {
+            btn.innerText = '💾 সেভ করুন';
+            btn.disabled = false;
+          }
+          switchView('diagram-view');
+        } else {
+          alert('এরর: ' + result.message);
+          if(btn) {
+            btn.innerText = '💾 সেভ করুন';
+            btn.disabled = false;
+          }
+        }
+      } catch(err) {
+        alert('সংযোগে সমস্যা হয়েছে!');
+        if(btn) {
+          btn.innerText = '💾 সেভ করুন';
+          btn.disabled = false;
+        }
+      }
+    }
+
+    async function loadNetworkData() {
+      try {
+        let res = await fetch(SCRIPT_URL + "?action=getData");
+        allData = await res.json();
+        
+        let nodesArray = [];
+        let edgesArray = [];
+
+        let fontColor = '#1e293b';
+        let edgeFontColor = '#475569';
+
+        let nodePositions = {};
+
+        function computeBottomToTopPositions() {
+          nodePositions['ROOT'] = { x: 0, y: 0 };
+          let mainChildren = allData.filter(d => (d.ParentPoleID || 'ROOT') === 'ROOT');
+          let totalMains = mainChildren.length;
+          mainChildren.forEach((child, idx) => {
+            let xOffset = (idx - (totalMains - 1) / 2) * 160; 
+            let yOffset = -180; 
+            computeBranchPositions(child.PoleID, xOffset, yOffset, 1);
+          });
+        }
+
+        function computeBranchPositions(nodeId, parentX, parentY, level) {
+          nodePositions[nodeId] = { x: parentX, y: parentY };
+          let subChildren = allData.filter(d => d.ParentPoleID === nodeId);
+          let totalSubs = subChildren.length;
+          subChildren.forEach((sub, sIdx) => {
+            let subX = parentX + (sIdx - (totalSubs - 1) / 2.0) * 120; 
+            let subY = parentY - 140; 
+            computeBranchPositions(sub.PoleID, subX, subY, level + 1);
+          });
+        }
+
+        computeBottomToTopPositions();
+        let rootPos = nodePositions['ROOT'] || { x: 0, y: 0 };
+
+        /* পোলের ফন্ট সাইজ এবং স্টাইল অপরিবর্তিত রাখা হয়েছে */
+        nodesArray.push({ 
+          id: 'ROOT', 
+          label: 'OLT (অফিস)', 
+          title: 'অফিস রুম (OLT)',
+          color: { background: '#2563eb', border: '#1d4ed8', highlight: { background: '#1d4ed8', border: '#93c5fd' } }, 
+          shape: 'dot',
+          size: 14,
+          font: { size: 14, color: fontColor, face: 'SolaimanLipi', strokeWidth: 3, strokeColor: '#ffffff' },
+          shadow: { enabled: true, color: 'rgba(0,0,0,0.15)', size: 6 },
+          x: rootPos.x,
+          y: rootPos.y,
+          fixed: { x: true, y: true },
+          hidden: false 
+        });
+
+        if (Array.isArray(allData)) {
+          let revealedNodes = JSON.parse(sessionStorage.getItem('isp_revealed_nodes') || '[]');
+
+          allData.forEach(item => {
+            let parentId = item.ParentPoleID || 'ROOT';
+            let assignedPos = nodePositions[item.PoleID] || { x: rootPos.x, y: rootPos.y - 180 };
+
+            let isNodeVisible = revealedNodes.includes(item.PoleID) || parentId === 'ROOT';
+            if (isNodeVisible && !revealedNodes.includes(item.PoleID)) {
+              revealedNodes.push(item.PoleID);
+            }
+
+            let isMain = item.LineType === 'Main';
+
+            nodesArray.push({
+              id: item.PoleID,
+              label: item.PoleName + (item.CustomerName ? `\n(${item.CustomerName})` : ''), 
+              title: item.PoleName, 
+              color: {
+                background: isMain ? '#dc2626' : '#059669',
+                border: isMain ? '#991b1b' : '#047857',
+                highlight: { background: isMain ? '#b91c1c' : '#047857', border: '#fff' }
+              },
+              shape: 'dot',
+              size: isMain ? 10 : 7,
+              font: { size: 12, color: fontColor, face: 'SolaimanLipi', strokeWidth: 3, strokeColor: '#ffffff' },
+              shadow: { enabled: true, color: 'rgba(0,0,0,0.15)', size: 5 },
+              x: assignedPos.x,
+              y: assignedPos.y,
+              fixed: { x: true, y: true },
+              hidden: !isNodeVisible 
+            });
+
+            let isEdgeVisible = (parentId === 'ROOT') || revealedNodes.includes(parentId);
+            let edgeId = 'edge_' + item.PoleID;
+
+            edgesArray.push({
+              id: edgeId,
+              from: parentId,
+              to: item.PoleID,
+              label: `${item.DistanceMeters}মি`,
+              arrows: { to: { enabled: true, scaleFactor: 0.5, type: 'arrow' } },
+              hidden: !isEdgeVisible,
+              color: { color: isMain ? '#ef4444' : '#10b981', opacity: 0.7 },
+              width: 1.2,
+              smooth: { enabled: true, type: 'cubicBezier', roundness: 0.3 },
+              font: { align: 'middle', size: 11, color: edgeFontColor, background: '#ffffff', strokeWidth: 2, strokeColor: '#ffffff', face: 'SolaimanLipi' },
+              chosen: false
+            });
+          });
+
+          sessionStorage.setItem('isp_revealed_nodes', JSON.stringify(revealedNodes));
+        }
+
+        drawDiagram(nodesArray, edgesArray, rootPos);
+      } catch(e) {
+        console.error("Data load failed", e);
+        alert('ডেটা লোড করতে সমস্যা হয়েছে।');
+      }
+    }
+
+    function drawDiagram(nodes, edges, rootPos) {
+      let container = document.getElementById('mynetwork');
+      if(!container) return;
+      
+      edgesDataset = new vis.DataSet(edges);
+      nodesDataset = new vis.DataSet(nodes);
+      let data = { nodes: nodesDataset, edges: edgesDataset };
+      
+      let options = {
+        physics: { enabled: false },
+        edges: { smooth: { enabled: true, type: "cubicBezier", roundness: 0.3 } },
+        interaction: { 
+          dragNodes: false,  
+          dragView: true,    
+          zoomView: true,    
+          hover: true 
+        }
+      };
+
+      if (network) {
+        network.destroy();
+      }
+
+      network = new vis.Network(container, data, options);
+
+      setTimeout(() => {
+        network.fit({
+          animation: { duration: 400, easingFunction: 'easeInOutQuad' }
+        });
+      }, 50);
+
+      window.onresize = function() {
+        if(network) {
+          network.fit();
+        }
+      };
+
+      network.on("click", function (params) {
+        if (params.nodes.length > 0) {
+          selectedPoleId = params.nodes[0];
+          showPopupAtNode(selectedPoleId);
+          toggleNodeChildrenWithAnimation(selectedPoleId);
+        } else if (params.edges.length > 0) {
+          let clickedEdgeId = params.edges[0];
+          let edgeObj = edgesDataset.get(clickedEdgeId);
+          if (edgeObj) {
+            revealForwardOnly(edgeObj);
+          }
+        } else {
+          closePopup();
+        }
+      });
+    }
+
+    function toggleNodeChildrenWithAnimation(nodeId) {
+      if (!edgesDataset || !nodesDataset) return;
+      let revealedNodes = JSON.parse(sessionStorage.getItem('isp_revealed_nodes') || '[]');
+      
+      let children = allData.filter(d => d.ParentPoleID === nodeId);
+      if (children.length === 0) return;
+
+      let firstChildId = children[0].PoleID;
+      let isExpanded = revealedNodes.includes(firstChildId);
+      let parentPos = network.getPosition(nodeId);
+
+      if (isExpanded) {
+        let nodesToHide = [];
+        function collectDescendants(pId) {
+          let kids = allData.filter(d => d.ParentPoleID === pId);
+          kids.forEach(k => {
+            nodesToHide.push(k.PoleID);
+            collectDescendants(k.PoleID);
+          });
+        }
+        collectDescendants(nodeId);
+
+        revealedNodes = revealedNodes.filter(id => !nodesToHide.includes(id));
+        sessionStorage.setItem('isp_revealed_nodes', JSON.stringify(revealedNodes));
+
+        nodesToHide.forEach(id => {
+          nodesDataset.update({ id: id, hidden: true });
+          edgesDataset.update({ id: 'edge_' + id, hidden: true });
+        });
+
+        network.fit({ animation: { duration: 300, easingFunction: 'easeInOutQuad' } });
+      } else {
+        children.forEach(child => {
+          if (!revealedNodes.includes(child.PoleID)) {
+            revealedNodes.push(child.PoleID);
+          }
+          let edgeId = 'edge_' + child.PoleID;
+          let targetPos = network.getPosition(child.PoleID);
+          
+          nodesDataset.update({
+            id: child.PoleID,
+            x: parentPos.x,
+            y: parentPos.y,
+            hidden: false,
+            fixed: { x: true, y: true }
+          });
+          edgesDataset.update({ id: edgeId, hidden: false });
+
+          let startTime = performance.now();
+          let duration = 400; 
+
+          function animateStep(currentTime) {
+            let elapsed = currentTime - startTime;
+            let progress = Math.min(elapsed / duration, 1);
+            
+            let currentX = parentPos.x + (targetPos.x - parentPos.x) * progress;
+            let currentY = parentPos.y + (targetPos.y - parentPos.y) * progress;
+
+            nodesDataset.update({
+              id: child.PoleID,
+              x: currentX,
+              y: currentY
+            });
+
+            if (progress < 1) {
+              requestAnimationFrame(animateStep);
+            } else {
+              nodesDataset.update({
+                id: child.PoleID,
+                x: targetPos.x,
+                y: targetPos.y
+              });
+            }
+          }
+          requestAnimationFrame(animateStep);
+        });
+
+        sessionStorage.setItem('isp_revealed_nodes', JSON.stringify(revealedNodes));
+
+        setTimeout(() => {
+          network.fit({ animation: { duration: 400, easingFunction: 'easeInOutQuad' } });
+        }, 420);
+      }
+    }
+
+    function revealForwardOnly(edgeObj) {
+      if (!edgesDataset || !nodesDataset) return;
+      let targetNodeId = edgeObj.to;
+      let revealedNodes = JSON.parse(sessionStorage.getItem('isp_revealed_nodes') || '[]');
+      if (!revealedNodes.includes(targetNodeId)) {
+        revealedNodes.push(targetNodeId);
+      }
+      sessionStorage.setItem('isp_revealed_nodes', JSON.stringify(revealedNodes));
+
+      let allEdges = edgesDataset.get();
+      allEdges.forEach(e => {
+        if (e.from === targetNodeId) {
+          edgesDataset.update({ id: e.id, hidden: false });
+        }
+      });
+
+      edgesDataset.update({ id: edgeObj.id, hidden: false });
+      nodesDataset.update({
+        id: targetNodeId,
+        hidden: false,
+        fixed: { x: true, y: true }
+      });
+      network.fit({ animation: { duration: 300 } });
+    }
+
+    function filterNetwork() {
+      let query = document.getElementById('searchPoleInput').value.toLowerCase().trim();
+      if (!query) return;
+
+      let matched = allData.find(d => 
+        String(d.PoleID).toLowerCase().includes(query) || 
+        String(d.PoleName).toLowerCase().includes(query) || 
+        String(d.CustomerName || "").toLowerCase().includes(query)
+      );
+
+      if (matched) {
+        selectedPoleId = matched.PoleID;
+        let revealedNodes = JSON.parse(sessionStorage.getItem('isp_revealed_nodes') || '[]');
+
+        let currentId = matched.PoleID;
+        let pathNodes = [currentId];
+
+        while (currentId && currentId !== 'ROOT') {
+          let nodeObj = allData.find(d => d.PoleID === currentId);
+          if (nodeObj && nodeObj.ParentPoleID) {
+            currentId = nodeObj.ParentPoleID;
+            if (!pathNodes.includes(currentId)) {
+              pathNodes.push(currentId);
+            }
+          } else {
+            break;
+          }
+        }
+
+        pathNodes.forEach(id => {
+          if (!revealedNodes.includes(id)) {
+            revealedNodes.push(id);
+          }
+        });
+
+        sessionStorage.setItem('isp_revealed_nodes', JSON.stringify(revealedNodes));
+        
+        loadNetworkData().then(() => {
+          setTimeout(() => {
+            network.focus(matched.PoleID, {
+              scale: 1.2,
+              animation: { duration: 300, easingFunction: 'easeInOutQuad' }
+            });
+            network.selectNodes([matched.PoleID]);
+            showPopupAtNode(matched.PoleID);
+          }, 100);
+        });
+      }
+    }
+
+    function showPopupAtNode(poleId) {
+      selectedPoleId = poleId;
+      let popup = document.getElementById('nodePopup');
+      popup.style.display = 'block';
+
+      let titleEl = document.getElementById('popupTitle');
+      let contentEl = document.getElementById('popupContent');
+      
+      let addChildBtn = document.getElementById('addChildBtn');
+      let editBtn = document.getElementById('editBtn');
+      let deleteBtn = document.getElementById('deleteBtn');
+
+      if (currentUserRole === 'public') {
+        if(addChildBtn) addChildBtn.style.display = 'none';
+        if(editBtn) editBtn.style.display = 'none';
+        if(deleteBtn) deleteBtn.style.display = 'none';
+      } else if (currentUserRole === 'editor') {
+        if(addChildBtn) addChildBtn.style.display = 'inline-block';
+        if(editBtn) editBtn.style.display = 'inline-block';
+        if(deleteBtn) deleteBtn.style.display = 'none';
+      } else {
+        if(addChildBtn) addChildBtn.style.display = 'inline-block';
+        if(editBtn) editBtn.style.display = 'inline-block';
+        if(deleteBtn) deleteBtn.style.display = 'inline-block';
+      }
+
+      if (poleId === 'ROOT') {
+        titleEl.innerText = "মূল অফিস রুম (OLT)";
+        let rootChildren = allData.filter(d => d.ParentPoleID === 'ROOT');
+        let childHtml = rootChildren.length > 0 
+          ? '<b>সরাসরি যুক্ত পোল:</b> ' + rootChildren.map(c => c.PoleName).join(', ') 
+          : 'কোনো লাইন নেই';
+        contentEl.innerHTML = childHtml;
+        if(deleteBtn) deleteBtn.style.display = 'none';
+        if(editBtn) editBtn.style.display = 'none';
+        return;
+      }
+
+      let found = allData.find(d => d.PoleID === poleId);
+      if (found) {
+        titleEl.innerText = found.PoleName;
+        contentEl.innerHTML = `গ্রাহকের নাম: ${found.CustomerName || 'নেই'} | লাইনের ধরন: ${found.LineType} | তারের দূরত্ব: ${found.DistanceMeters} মিটার | কোর সংখ্যা: ${found.CoreCount || 4} | লেজার তথ্য: ${found.LaserInfo || 'নেই'} | পিএলসি: ${found.PLCInfo || 'নেই'}`;
+      }
+    }
+
+    function openEditModal() {
+      if (currentUserRole === 'public') {
+        alert('অনুমতি নেই!');
+        return;
+      }
+      closePopup();
+      let found = allData.find(d => d.PoleID === selectedPoleId);
+      if (!found) return;
+
+      document.getElementById('editPoleId').value = found.PoleID;
+      document.getElementById('editPoleName').value = found.PoleName;
+      document.getElementById('editDistance').value = found.DistanceMeters;
+      document.getElementById('editLineType').value = found.LineType;
+      document.getElementById('editCustomerName').value = found.CustomerName || '';
+      document.getElementById('editLaserInfo').value = found.LaserInfo || '';
+      document.getElementById('editPlcInfo').value = found.PLCInfo || '';
+      document.getElementById('editCoreCount').value = found.CoreCount || 4;
+
+      document.getElementById('editModal').style.display = 'flex';
+    }
+
+    function closeEditModal() {
+      document.getElementById('editModal').style.display = 'none';
+    }
+
+    async function submitEditPole() {
+      if (currentUserRole === 'public') {
+        alert('অনুমতি নেই!');
+        return;
+      }
+
+      let poleId = document.getElementById('editPoleId').value;
+      let poleName = document.getElementById('editPoleName').value;
+      let distanceMeters = document.getElementById('editDistance').value;
+      let lineType = document.getElementById('editLineType').value;
+      let customerName = document.getElementById('editCustomerName').value;
+      let laserInfo = document.getElementById('editLaserInfo').value;
+      let plcInfo = document.getElementById('editPlcInfo').value;
+      let coreCount = document.getElementById('editCoreCount').value;
+
+      if (!poleName) {
+        alert('পোলের নাম দিন!');
+        return;
+      }
+
+      try {
+        let url = SCRIPT_URL + `?action=update&poleId=${encodeURIComponent(poleId)}&poleName=${encodeURIComponent(poleName)}&distanceMeters=${distanceMeters}&lineType=${encodeURIComponent(lineType)}&customerName=${encodeURIComponent(customerName)}&laserInfo=${encodeURIComponent(laserInfo)}&plcInfo=${encodeURIComponent(plcInfo)}&coreCount=${coreCount}`;
+        
+        let res = await fetch(url);
+        let result = await res.json();
+        if (result.status === "success") {
+          alert('সফলভাবে আপডেট করা হয়েছে!');
+          closeEditModal();
+          loadNetworkData();
+        } else {
+          alert('এরর: ' + result.message);
+        }
+      } catch(err) {
+        alert('সংযোগ বিচ্ছিন্ন হয়েছে!');
+      }
+    }
+
+    async function deleteSelectedPole() {
+      if (currentUserRole !== 'admin') {
+        alert('শুধুমাত্র অ্যাডমিন পোল ডিলিট করতে পারবেন!');
+        return;
+      }
+
+      if (!selectedPoleId) return;
+      
+      let adminPin = prompt("পোল ডিলিট করতে অ্যাডমিন পিন দিন:");
+      if (!adminPin) return;
+
+      try {
+        let url = SCRIPT_URL + `?action=delete&poleId=${encodeURIComponent(selectedPoleId)}&adminPin=${encodeURIComponent(adminPin)}`;
+        let res = await fetch(url);
+        let result = await res.json();
+
+        if (result.status === "error") {
+          alert(result.message);
+        } else {
+          alert(result.message);
+          sessionStorage.removeItem('isp_revealed_nodes');
+          closePopup();
+          loadNetworkData();
+        }
+      } catch(err) {
+        alert('সংযোগ বিচ্ছিন্ন হয়েছে!');
+      }
+    }
+  </script>
+</body>
+</html>
