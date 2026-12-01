@@ -16,8 +16,8 @@
       font-size: 16px;
     }
 
-    /* TV / Remote Focus Visibility */
-    :focus-visible {
+    /* Smart TV / D-Pad Focus Visibility */
+    :focus, :focus-visible {
       outline: 3px solid #38bdf8 !important;
       outline-offset: 2px !important;
     }
@@ -200,6 +200,7 @@
       aspect-ratio: 16 / 9;
       cursor: pointer;
       overflow: hidden;
+      transform: translateZ(0);
     }
 
     .video-frame.in-doc-pip {
@@ -299,7 +300,7 @@
       background: #000;
     }
 
-    /* Lighter, Translucent Bottom-Right Control Bar (Mute + Play/Pause + PiP + Fullscreen) */
+    /* Translucent Bottom-Right Control Bar */
     .player-bottom-controls {
       position: absolute;
       bottom: max(8px, env(safe-area-inset-bottom));
@@ -310,9 +311,9 @@
       z-index: 2147483645;
     }
     .overlay-ctrl-btn {
-      background: rgba(15, 23, 42, 0.28);
-      color: rgba(255, 255, 255, 0.9);
-      border: 1px solid rgba(255, 255, 255, 0.18);
+      background: rgba(15, 23, 42, 0.34);
+      color: rgba(255, 255, 255, 0.92);
+      border: 1px solid rgba(255, 255, 255, 0.2);
       padding: 4px 8px;
       border-radius: 4px;
       font-size: 12.5px;
@@ -322,27 +323,26 @@
       align-items: center;
       justify-content: center;
       gap: 4px;
-      opacity: 0.72;
-      transition: background 0.15s ease, opacity 0.15s ease;
+      opacity: 0.78;
     }
     .overlay-ctrl-btn:hover, .overlay-ctrl-btn:focus {
       opacity: 1;
-      background: rgba(225, 29, 72, 0.62);
+      background: rgba(225, 29, 72, 0.68);
       border-color: rgba(255, 255, 255, 0.35);
       color: #fff;
     }
     .overlay-ctrl-btn.muted {
-      background: rgba(153, 27, 27, 0.45);
+      background: rgba(153, 27, 27, 0.5);
       border-color: rgba(239, 68, 68, 0.45);
-      opacity: 0.85;
+      opacity: 0.88;
     }
     .overlay-ctrl-btn.pip-active {
-      background: rgba(225, 29, 72, 0.65);
+      background: rgba(225, 29, 72, 0.72);
       border-color: rgba(244, 63, 94, 0.6);
       opacity: 0.95;
     }
 
-    /* Optional Bottom Scrolling Text Overlay (Zero background when inactive/empty) */
+    /* Optional Bottom Scrolling Text Overlay */
     .ticker-overlay {
       display: none;
       position: absolute;
@@ -378,7 +378,7 @@
       position: absolute;
       top: max(12px, env(safe-area-inset-top));
       left: max(12px, env(safe-area-inset-left));
-      background: rgba(15, 23, 42, 0.9);
+      background: rgba(15, 23, 42, 0.92);
       border: 1px solid #e11d48;
       color: #fff;
       padding: 6px 12px;
@@ -387,7 +387,6 @@
       font-weight: 700;
       pointer-events: none;
       opacity: 0;
-      transition: opacity 0.2s ease;
       z-index: 2147483646;
     }
     .tv-osd.show { opacity: 1; }
@@ -465,14 +464,14 @@
       color: #fff;
     }
 
-    /* Wrapping Channel Grid (Larger Logos) */
+    /* Wrapping Channel Grid */
     .logo-grid {
       display: grid;
       grid-template-columns: repeat(auto-fill, minmax(108px, 1fr));
       gap: 5px;
       max-height: 460px;
       overflow-y: auto;
-      scroll-behavior: smooth;
+      scroll-behavior: auto;
       padding: 2px;
     }
     .empty-cat-msg {
@@ -498,12 +497,10 @@
       align-items: center;
       justify-content: space-between;
       min-height: 84px;
-      transition: transform 0.1s ease, border-color 0.1s ease, box-shadow 0.1s ease;
       overflow: hidden;
       min-width: 0;
     }
     .tile-btn:hover, .tile-btn:focus {
-      transform: translateY(-1px);
       border-color: #38bdf8;
       box-shadow: 0 0 0 3px #38bdf8;
       z-index: 3;
@@ -668,7 +665,7 @@
 
       <div class="video-frame" id="videoFrame" tabindex="0" role="region" aria-label="TV Player">
         <div class="tv-osd" id="tvOsd">01 - Channel</div>
-        <video id="video" autoplay playsinline webkit-playsinline preload="auto" tabindex="-1"></video>
+        <video id="video" autoplay playsinline webkit-playsinline preload="metadata" tabindex="-1"></video>
         <iframe
           id="embedFrame"
           class="embed-frame"
@@ -704,22 +701,23 @@
     // এখানে আপনার Google Apps Script Web App URL (https://script.google.com/macros/s/.../exec) বসান:
     const GAS_WEB_APP_URL = "https://script.google.com/macros/s/AKfycbyKjWZd9Vdeky_48EZIVlEAiV93qjZNYrv3xhHXotlOqozcB6FOCTnTBw8hJae650C85g/exec";
 
-    // .m3u TV Link URL দিন (একটি লিংক বা একাধিক লিংক অ্যারে আকারে দিতে পারেন, যেমন: ["url1.m3u", "url2.m3u"] অথবা "url1.m3u"):
+    // Google Sheet অটো রিফ্রেশ সময় (মিলিসেকেন্ডে; ডিফল্ট ৩০ সেকেন্ড):
+    const SHEET_SYNC_INTERVAL_MS = 30000;
+
+    // .m3u TV Link URL দিন (একটি লিংক বা একাধিক লিংক অ্যারে আকারে দিতে পারেন):
     const DEFAULT_M3U_URL = "";
 
     // ১) সব চ্যানেলে চালানোর সাধারণ লিখা (না চালাতে চাইলে "" খালি রাখুন):
     const DEFAULT_TICKER_TEXT = "";
 
-    // ২) শুধু একটি নির্দিষ্ট চ্যানেল নম্বরে চালানোর লিখা (যেমন channel: 2, text: "আপনার লিখা"):
+    // ২) শুধু একটি নির্দিষ্ট চ্যানেল নম্বরে চালানোর লিখা:
     const SINGLE_CHANNEL_TICKER = {
       channel: 10,
-      text: "রিয়াদ কম্পিউটার ও মোবাইল সার্ভিসিং, এখানে কম্পিউটার ও মোবাইল সার্ভিস করা হয়। মোবাইল নং- 01718167671 রহনপুর তুল্লাপট্টি বাজার রহনপুর। "
+      text: "রিয়াদ মোবাইল সার্ভিসিং সেন্টার- এখানে মোবাইল, কম্পিউটার ও ইলেকট্রনিক্স যন্ত্রাংশ সার্ভিস করা হয়। মোবাইল আনলক ও ফ্লাস করা হয়। যোগাযোগ- 01718167671 তুল্লাপট্টি বাজার রহনপুর। "
     };
 
-    // ৩) একাধিক আলাদা চ্যানেল নম্বরের জন্য আলাদা লিখা চালাতে চাইলে নিচে যোগ করুন:
-    const CHANNEL_TICKER_RULES = [
-      // { channel: 1, text: "" }
-    ];
+    // ৩) একাধিক আলাদা চ্যানেল নম্বরের জন্য আলাদা লিখা:
+    const CHANNEL_TICKER_RULES = [];
 
     const BASE_CATEGORIES = ["All", "Bangla", "News", "Islamic", "English", "Entertainment"];
     const AUTO_BRAND_MAP = {
@@ -736,17 +734,10 @@
     };
     const PALETTE = ["#1e3a8a", "#991b1b", "#065f46", "#92400e", "#5b21b6", "#075985", "#9d174d", "#115e59"];
 
-    let CHANNELS = [
-      {
-        id: "TV",
-        name: "",
-        category: "",
-        logo: "",
-        url: ""
-      },
-    ];
-
+    let CHANNELS = [];
     let listSequenceCounter = 0;
+    let lastSheetSignature = "";
+    let sheetSyncTimer = null;
 
     function isM3uPlaylistUrl(rawUrl) {
       const u = (rawUrl || "").trim();
@@ -765,12 +756,13 @@
       return m ? m[1].trim() : "";
     }
 
-    function normalizeM3uCategory(rawGroup) {
+    function normalizeCategoryLabel(rawGroup) {
       const g = (rawGroup || "").trim();
       if (!g) return "Bangla";
       const first = g.split(";")[0].trim();
       if (!first) return "Bangla";
       const lower = first.toLowerCase();
+      if (lower === "all" || lower === "all tv") return "Bangla";
       if (lower.includes("news")) return "News";
       if (lower.includes("islamic") || lower.includes("religious")) return "Islamic";
       if (lower.includes("entertain") || lower.includes("movie") || lower.includes("music") || lower.includes("series")) {
@@ -797,7 +789,7 @@
           const rawTitle = commaIdx >= 0 ? line.slice(commaIdx + 1).trim() : "";
           pendingInfo = {
             name: rawTitle || `Channel ${parsedChannels.length + 1}`,
-            category: normalizeM3uCategory(groupTitle),
+            category: normalizeCategoryLabel(groupTitle),
             logo
           };
           continue;
@@ -824,11 +816,11 @@
     function normalizeSequentialList(rawList, listOrder) {
       if (!Array.isArray(rawList)) return [];
       return rawList
-        .filter(item => item && (String(item.url || "").trim() || String(item.name || "").trim()))
+        .filter(item => item && String(item.url || "").trim() !== "")
         .map((item, idx) => ({
           id: item.id || `L${listOrder}-CH-${idx + 1}`,
           name: (item.name || `Channel ${idx + 1}`).trim(),
-          category: (item.category || "Bangla").trim(),
+          category: normalizeCategoryLabel(item.category || "Bangla"),
           logo: (item.logo || "").trim(),
           url: (item.url || "").trim(),
           listOrder: typeof item.listOrder === "number" ? item.listOrder : listOrder
@@ -852,7 +844,7 @@
       const url = (m3uUrl || "").trim();
       if (!url) return [];
       try {
-        const res = await fetch(url, { method: "GET", mode: "cors", redirect: "follow" });
+        const res = await fetch(url, { method: "GET", mode: "cors", redirect: "follow", cache: "no-store" });
         if (!res.ok) return [];
         const text = await res.text();
         return parseM3uPlaylist(text, listOrder);
@@ -1043,8 +1035,11 @@
 
     let activeCategory = "All";
     let currentIndex = 0;
+    let activePlayingUrl = "";
+    let activePlayingName = "";
     let isEmbedMode = false;
     let isYouTubeChannel = false;
+    let userPaused = false;
     let hls = null;
     let switchSeq = 0;
     let stallTimer = null;
@@ -1228,7 +1223,7 @@
       const isMuted = Boolean(video.muted);
       muteBtn.textContent = isMuted ? "🔇" : "🔊";
       muteBtn.classList.toggle("muted", isMuted);
-      playPauseBtn.textContent = video.paused ? "▶" : "⏸";
+      playPauseBtn.textContent = (video.paused || userPaused) ? "▶" : "⏸";
       syncPipButtonUI();
     }
 
@@ -1277,14 +1272,33 @@
       return "";
     }
 
-    async function loadChannelsFromSheet() {
+    function buildChannelsSignature(list) {
+      return list.map(c => `${c.name}|${c.category}|${c.logo}|${c.url}`).join("||");
+    }
+
+    function stopPlayerCompletely(statusMessage) {
+      switchSeq++;
+      cleanupPlayer();
+      activePlayingUrl = "";
+      activePlayingName = "";
+      isEmbedMode = false;
+      isYouTubeChannel = false;
+      curChNum.textContent = "--";
+      nowPlaying.textContent = statusMessage || "চ্যানেল বন্ধ আছে";
+      topLogoWrap.innerHTML = "";
+      applyTickerText("");
+      syncControlButtonsUI();
+    }
+
+    async function loadChannelsFromSheet(isBackgroundSync = false) {
       const url = (GAS_WEB_APP_URL || "").trim();
       if (!url || url.indexOf("https://script.google.com/macros/s/") !== 0) return;
       try {
         const res = await fetch(url + "?action=getChannels&_t=" + Date.now(), {
           method: "GET",
           mode: "cors",
-          redirect: "follow"
+          redirect: "follow",
+          cache: "no-store"
         });
         const text = await res.text();
         let data = null;
@@ -1295,77 +1309,124 @@
         }
 
         const rawRows = extractSheetRows(data);
-        if (Array.isArray(rawRows) && rawRows.length) {
-          const orderedList = [];
-          let currentSeq = ++listSequenceCounter;
+        const orderedList = [];
+        let currentSeq = ++listSequenceCounter;
 
-          for (let i = 0; i < rawRows.length; i++) {
-            const item = rawRows[i];
-            if (!item) continue;
+        for (let i = 0; i < rawRows.length; i++) {
+          const item = rawRows[i];
+          if (!item) continue;
 
-            if (typeof item === "string") {
-              const sUrl = item.trim();
-              if (!sUrl) continue;
-              orderedList.push({
-                id: `L${currentSeq}-CH-${orderedList.length + 1}`,
-                name: `Channel ${orderedList.length + 1}`,
-                category: "Bangla",
-                logo: "",
-                url: sUrl,
-                listOrder: currentSeq
-              });
-              continue;
-            }
-
-            const itemUrl = pickField(item, ["url", "link", "stream", "stream_url", "video_url", "youtube", "yt_url", "m3u"]);
-            const itemName = pickField(item, ["name", "title", "channel", "channel_name", "label"]);
-            const itemCat = pickField(item, ["category", "group", "group_title", "cat", "type"]) || "Bangla";
-            const itemLogo = pickField(item, ["logo", "tvg_logo", "tvg-logo", "icon", "image", "img"]);
-            const itemId = pickField(item, ["id", "ch_id", "code"]);
-
-            if (!itemUrl && !itemName) continue;
-
-            if (isM3uPlaylistUrl(itemUrl)) {
-              const playlistOrder = ++listSequenceCounter;
-              currentSeq = playlistOrder;
-              const parsed = await fetchSingleM3uList(itemUrl, playlistOrder);
-              if (parsed.length) {
-                parsed.forEach(p => orderedList.push(p));
-              }
-            } else {
-              orderedList.push({
-                id: itemId || `L${currentSeq}-CH-${orderedList.length + 1}`,
-                name: itemName || `Channel ${orderedList.length + 1}`,
-                category: itemCat,
-                logo: itemLogo,
-                url: itemUrl,
-                listOrder: currentSeq
-              });
-            }
+          if (typeof item === "string") {
+            const sUrl = item.trim();
+            if (!sUrl) continue;
+            orderedList.push({
+              id: `L${currentSeq}-CH-${orderedList.length + 1}`,
+              name: `Channel ${orderedList.length + 1}`,
+              category: "Bangla",
+              logo: "",
+              url: sUrl,
+              listOrder: currentSeq
+            });
+            continue;
           }
 
-          if (orderedList.length) {
-            CHANNELS = orderedList;
-            renderCategoryTabs();
-            renderGrid();
-            playChannelByIndex(0, true);
+          const itemUrl = pickField(item, ["url", "link", "stream", "stream_url", "video_url", "youtube", "yt_url", "m3u"]);
+          const itemName = pickField(item, ["name", "title", "channel", "channel_name", "label"]);
+          const itemCat = normalizeCategoryLabel(pickField(item, ["category", "group", "group_title", "cat", "type"]) || "Bangla");
+          const itemLogo = pickField(item, ["logo", "tvg_logo", "tvg-logo", "icon", "image", "img"]);
+          const itemId = pickField(item, ["id", "ch_id", "code"]);
+
+          if (!itemUrl) continue;
+
+          if (isM3uPlaylistUrl(itemUrl)) {
+            const playlistOrder = ++listSequenceCounter;
+            currentSeq = playlistOrder;
+            const parsed = await fetchSingleM3uList(itemUrl, playlistOrder);
+            if (parsed.length) {
+              parsed.forEach(p => orderedList.push(p));
+            }
+          } else {
+            orderedList.push({
+              id: itemId || `L${currentSeq}-CH-${orderedList.length + 1}`,
+              name: itemName || `Channel ${orderedList.length + 1}`,
+              category: itemCat,
+              logo: itemLogo,
+              url: itemUrl,
+              listOrder: currentSeq
+            });
           }
+        }
+
+        const newSig = buildChannelsSignature(orderedList);
+        if (isBackgroundSync && newSig === lastSheetSignature) {
+          return;
+        }
+        lastSheetSignature = newSig;
+
+        const prevUrl = activePlayingUrl;
+        CHANNELS = orderedList;
+
+        const cats = getCategoryList();
+        if (!cats.some(c => c.toLowerCase() === activeCategory.toLowerCase())) {
+          activeCategory = "All";
+          topNavLinks.querySelectorAll("a").forEach(a => {
+            a.classList.toggle("active", a.dataset.cat === "All");
+          });
+        }
+
+        renderCategoryTabs();
+        renderGrid();
+
+        if (!CHANNELS.length) {
+          stopPlayerCompletely("শিটে কোনো সক্রিয় চ্যানেল নেই");
+          return;
+        }
+
+        if (!isBackgroundSync) {
+          playChannelByIndex(0, true);
+          return;
+        }
+
+        const stillSameIndex = prevUrl
+          ? CHANNELS.findIndex(ch => (ch.url || "").trim() === prevUrl)
+          : -1;
+
+        if (stillSameIndex >= 0) {
+          currentIndex = stillSameIndex;
+          const chNumStr = String(currentIndex + 1).padStart(2, "0");
+          curChNum.textContent = chNumStr;
+          nowPlaying.textContent = CHANNELS[currentIndex].name || "TV Channel";
+          updateTopLogo(CHANNELS[currentIndex]);
+          highlightActiveTile();
+        } else {
+          stopPlayerCompletely("চ্যানেল রিমুভ/পরিবর্তন হয়েছে");
+          showOsd("চ্যানেল আপডেট হয়েছে");
+          const fallbackIdx = Math.min(currentIndex, CHANNELS.length - 1);
+          playChannelByIndex(fallbackIdx, true);
         }
       } catch (_e) {}
     }
 
     video.addEventListener("volumechange", syncControlButtonsUI);
-    video.addEventListener("play", syncControlButtonsUI);
+    video.addEventListener("play", () => {
+      userPaused = false;
+      syncControlButtonsUI();
+    });
     video.addEventListener("pause", syncControlButtonsUI);
 
     function togglePlayPause() {
       if (isEmbedMode) return;
-      if (video.paused) {
+      if (video.paused || userPaused) {
+        userPaused = false;
         video.muted = false;
         if (video.volume === 0) video.volume = 1.0;
+        if (hls) {
+          try { hls.startLoad(); } catch (_e) {}
+        }
         video.play().catch(() => {});
         showOsd("PLAY");
       } else {
+        userPaused = true;
         video.pause();
         showOsd("PAUSE");
       }
@@ -1541,30 +1602,6 @@
       }
     }, { passive: false });
 
-    function getGridColumnsCount() {
-      const style = window.getComputedStyle(logoGrid);
-      const cols = style.gridTemplateColumns ? style.gridTemplateColumns.split(" ").filter(Boolean).length : 1;
-      return Math.max(1, cols);
-    }
-
-    function stepGridFocus(delta) {
-      const tiles = Array.from(logoGrid.querySelectorAll(".tile-btn"));
-      if (!tiles.length) return;
-      const activeIdx = tiles.indexOf(document.activeElement);
-      let nextIdx = 0;
-      if (activeIdx >= 0) {
-        nextIdx = (activeIdx + delta + tiles.length) % tiles.length;
-      } else {
-        const currentTileIdx = tiles.findIndex(t => Number(t.dataset.globalIndex) === currentIndex);
-        nextIdx = currentTileIdx >= 0 ? currentTileIdx : 0;
-      }
-      const targetTile = tiles[nextIdx];
-      if (targetTile) {
-        targetTile.focus({ preventScroll: false });
-        targetTile.scrollIntoView({ block: "nearest", behavior: "smooth" });
-      }
-    }
-
     function showOsd(text) {
       tvOsd.textContent = text;
       tvOsd.classList.add("show");
@@ -1602,12 +1639,13 @@
     }
 
     function clearTimers() {
-      if (stallTimer) { clearTimeout(stallTimer); stallTimer = null; }
+      if (stallTimer) { clearInterval(stallTimer); stallTimer = null; }
     }
 
     function cleanupPlayer() {
       clearTimers();
       errorRetries = 0;
+      userPaused = false;
       if (hls) {
         try { hls.stopLoad(); hls.detachMedia(); hls.destroy(); } catch (_e) {}
         hls = null;
@@ -1621,12 +1659,12 @@
     }
 
     function startPlayback(seq, fromUserAction) {
-      if (seq !== switchSeq) return;
+      if (seq !== switchSeq || userPaused) return;
       video.muted = false;
       if (video.volume === 0) video.volume = 1.0;
       syncControlButtonsUI();
       video.play().catch(() => {
-        if (seq !== switchSeq) return;
+        if (seq !== switchSeq || userPaused) return;
         if (!fromUserAction) {
           video.muted = true;
           syncControlButtonsUI();
@@ -1638,19 +1676,17 @@
     function armStallGuard(seq, instance) {
       clearTimers();
       stallTimer = setInterval(() => {
-        if (seq !== switchSeq || isEmbedMode) return;
-        if (!video.paused && video.readyState < 3) {
+        if (seq !== switchSeq || isEmbedMode || userPaused) return;
+        if (!video.paused && video.readyState < 2) {
           try {
             if (instance) instance.startLoad();
           } catch (_e) {}
-        } else if (video.paused && video.readyState >= 2) {
-          video.play().catch(() => {});
         }
-      }, 4500);
+      }, 5000);
     }
 
     video.addEventListener("waiting", () => {
-      if (!isEmbedMode && hls) {
+      if (!isEmbedMode && !userPaused && hls) {
         try { hls.startLoad(); } catch (_e) {}
       }
     });
@@ -1662,19 +1698,24 @@
         const isActive = idx === currentIndex;
         tile.classList.toggle("active", isActive);
         if (isActive && !isFullscreenActive() && !docPipWindow && window.innerWidth > 960) {
-          tile.scrollIntoView({ block: "nearest", behavior: "smooth" });
+          tile.scrollIntoView({ block: "nearest", behavior: "auto" });
         }
       });
     }
 
     async function playChannelByIndex(index, isInitialAutoplay = false) {
-      if (!CHANNELS.length) return;
+      if (!CHANNELS.length) {
+        stopPlayerCompletely("কোনো চ্যানেল নেই");
+        return;
+      }
       const total = CHANNELS.length;
       currentIndex = ((index % total) + total) % total;
 
       const channel = CHANNELS[currentIndex];
       const seq = ++switchSeq;
       let streamUrl = (channel.url || "").trim();
+      activePlayingUrl = streamUrl;
+      activePlayingName = (channel.name || "").trim();
       const fromUserAction = !isInitialAutoplay;
       const chNumStr = String(currentIndex + 1).padStart(2, "0");
 
@@ -1698,6 +1739,7 @@
           if (seq !== switchSeq) return;
           if (parsedList.length && parsedList[0].url) {
             streamUrl = parsedList[0].url;
+            activePlayingUrl = streamUrl;
             const before = CHANNELS.slice(0, currentIndex + 1);
             const after = CHANNELS.slice(currentIndex + 1);
             CHANNELS = before.concat(parsedList.slice(1)).concat(after);
@@ -1735,31 +1777,34 @@
       if (video.volume === 0) video.volume = 1.0;
       syncControlButtonsUI();
 
+      // স্লো ইন্টারনেট ও স্মার্ট টিভির জন্য দ্রুত প্লে-স্টার্ট এবং কম বাফার প্রেসার
       if (Hls.isSupported()) {
         const instance = new Hls({
           enableWorker: true,
           lowLatencyMode: false,
-          maxBufferLength: 18,
-          maxMaxBufferLength: 35,
-          maxBufferSize: 40 * 1000 * 1000,
-          backBufferLength: 15,
-          fragLoadingTimeOut: 12000,
-          manifestLoadingTimeOut: 10000,
-          levelLoadingTimeOut: 10000,
-          abrEwmaDefaultEstimate: 1000000,
-          abrBandWidthFactor: 0.85,
-          abrBandWidthUpFactor: 0.65
+          startLevel: 0,
+          capLevelToPlayerSize: true,
+          maxBufferLength: 6,
+          maxMaxBufferLength: 12,
+          maxBufferSize: 15 * 1000 * 1000,
+          backBufferLength: 6,
+          fragLoadingTimeOut: 8000,
+          manifestLoadingTimeOut: 8000,
+          levelLoadingTimeOut: 8000,
+          abrEwmaDefaultEstimate: 600000,
+          abrBandWidthFactor: 0.8,
+          abrBandWidthUpFactor: 0.55
         });
         hls = instance;
         armStallGuard(seq, instance);
 
         instance.on(Hls.Events.MANIFEST_PARSED, () => {
-          if (seq !== switchSeq) return;
+          if (seq !== switchSeq || userPaused) return;
           startPlayback(seq, fromUserAction);
         });
 
         instance.on(Hls.Events.ERROR, (_event, data) => {
-          if (seq !== switchSeq || !data.fatal) return;
+          if (seq !== switchSeq || !data.fatal || userPaused) return;
           errorRetries += 1;
           if (errorRetries <= 4) {
             if (data.type === Hls.ErrorTypes.NETWORK_ERROR) { instance.startLoad(); return; }
@@ -1774,14 +1819,30 @@
         video.src = streamUrl;
         video.addEventListener("loadedmetadata", function onMeta() {
           video.removeEventListener("loadedmetadata", onMeta);
-          if (seq !== switchSeq) return;
+          if (seq !== switchSeq || userPaused) return;
           startPlayback(seq, fromUserAction);
         });
       }
     }
 
-    function nextChannel() { playChannelByIndex(currentIndex + 1, false); }
-    function prevChannel() { playChannelByIndex(currentIndex - 1, false); }
+    function stepCategoryChannel(step) {
+      if (!CHANNELS.length) return;
+      const visible = getOrderedChannelEntries();
+      if (!visible.length) {
+        playChannelByIndex(currentIndex + step, false);
+        return;
+      }
+      const pos = visible.findIndex(item => item.idx === currentIndex);
+      if (pos >= 0) {
+        const nextPos = (pos + step + visible.length) % visible.length;
+        playChannelByIndex(visible[nextPos].idx, false);
+      } else {
+        playChannelByIndex(visible[0].idx, false);
+      }
+    }
+
+    function nextChannel() { stepCategoryChannel(1); }
+    function prevChannel() { stepCategoryChannel(-1); }
 
     function createAutoLogoElement(channel) {
       const meta = getAutoLogoMeta(channel.name);
@@ -1811,6 +1872,7 @@
       img.className = "tile-img";
       img.alt = channel.name;
       img.loading = "lazy";
+      img.decoding = "async";
       img.referrerPolicy = "no-referrer";
       img.src = cleanLogo;
       img.onerror = () => {
@@ -1856,6 +1918,7 @@
         return;
       }
 
+      const frag = document.createDocumentFragment();
       listToShow.forEach(({ ch, idx }) => {
         const tile = document.createElement("button");
         tile.type = "button";
@@ -1881,8 +1944,9 @@
         tile.appendChild(logoEl);
         tile.appendChild(label);
         tile.addEventListener("click", () => playChannelByIndex(idx, false));
-        logoGrid.appendChild(tile);
+        frag.appendChild(tile);
       });
+      logoGrid.appendChild(frag);
     }
 
     function isChannelUpKey(key, code) {
@@ -1934,8 +1998,6 @@
       const inDocPip = Boolean(docPipWindow && !docPipWindow.closed);
       const activeEl = e.target || document.activeElement;
       const activeTag = activeEl ? activeEl.tagName : "";
-      const inGrid = Boolean(activeEl && activeEl.closest && activeEl.closest("#logoGrid"));
-      const cols = getGridColumnsCount();
 
       if (
         key === "Escape" ||
@@ -1995,33 +2057,6 @@
           prevChannel();
           return;
         }
-      } else if (activeTag !== "INPUT" && activeTag !== "TEXTAREA" && activeTag !== "SELECT") {
-        if (inGrid) {
-          if (key === "ArrowRight" || code === 39) {
-            e.preventDefault();
-            e.stopPropagation();
-            stepGridFocus(1);
-            return;
-          }
-          if (key === "ArrowLeft" || code === 37) {
-            e.preventDefault();
-            e.stopPropagation();
-            stepGridFocus(-1);
-            return;
-          }
-          if (key === "ArrowDown" || code === 40) {
-            e.preventDefault();
-            e.stopPropagation();
-            stepGridFocus(cols);
-            return;
-          }
-          if (key === "ArrowUp" || code === 38) {
-            e.preventDefault();
-            e.stopPropagation();
-            stepGridFocus(-cols);
-            return;
-          }
-        }
       }
 
       if (key === "AudioVolumeMute" || code === 181 || key === "m" || key === "M") {
@@ -2072,6 +2107,21 @@
       setActiveCategory(link.dataset.cat);
     });
 
+    function startSheetAutoSync() {
+      if (sheetSyncTimer) clearInterval(sheetSyncTimer);
+      sheetSyncTimer = setInterval(() => {
+        if (!document.hidden) {
+          loadChannelsFromSheet(true);
+        }
+      }, SHEET_SYNC_INTERVAL_MS);
+
+      document.addEventListener("visibilitychange", () => {
+        if (!document.hidden) {
+          loadChannelsFromSheet(true);
+        }
+      });
+    }
+
     window.RCC_TV_APP = {
       setSequentialChannels,
       loadM3uPlaylist,
@@ -2083,9 +2133,9 @@
     syncControlButtonsUI();
     renderCategoryTabs();
     renderGrid();
-    playChannelByIndex(0, true);
     loadM3uPlaylist(DEFAULT_M3U_URL);
-    loadChannelsFromSheet();
+    loadChannelsFromSheet(false);
+    startSheetAutoSync();
   </script>
 </body>
 </html>
