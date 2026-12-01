@@ -6,7 +6,7 @@
   <title>RCC TV</title>
   <script src="https://cdn.jsdelivr.net/npm/hls.js@latest"></script>
   <style>
-    * { box-sizing: border-box; margin: 0; padding: 0; }
+- { box-sizing: border-box; margin: 0; padding: 0; }
     html, body {
       max-width: 100%;
       overflow-x: hidden;
@@ -192,7 +192,27 @@
       border-color: #e11d48;
     }
 
-    /* Fullscreen & Mini-PiP Container (PC, Mobile & Smart TV) */
+    /* Placeholder shown on main page while Popup PiP is open */
+    .pip-placeholder {
+      display: none;
+      width: 100%;
+      aspect-ratio: 16 / 9;
+      background: #0f172a;
+      color: #cbd5e1;
+      align-items: center;
+      justify-content: center;
+      flex-direction: column;
+      gap: 8px;
+      font-size: 14px;
+      font-weight: 700;
+      text-align: center;
+      padding: 12px;
+    }
+    .pip-placeholder.show {
+      display: flex;
+    }
+
+    /* Fullscreen & Always-On-Top Borderless Floating Popup PiP Container */
     .video-frame {
       background: #000;
       position: relative;
@@ -203,26 +223,143 @@
       transform: translateZ(0);
     }
 
-    .video-frame.in-doc-pip {
-      width: 100vw !important;
-      height: 100vh !important;
+    /* Borderless Always-On-Top Popup PiP Mode */
+    .video-frame.popup-pip-active,
+    .video-frame.popup-pip-active:focus,
+    .video-frame.popup-pip-active:focus-visible {
+      position: fixed !important;
+      bottom: max(12px, env(safe-area-inset-bottom));
+      right: max(12px, env(safe-area-inset-right));
+      width: 380px;
+      height: 214px;
+      min-width: 170px;
+      min-height: 96px;
+      max-width: 96vw;
+      max-height: 88vh;
       aspect-ratio: auto !important;
+      border: none !important;
+      outline: none !important;
+      outline-offset: 0 !important;
+      border-radius: 0 !important;
+      box-shadow: none !important;
+      z-index: 2147483647 !important;
+    }
+
+    .video-frame.popup-pip-active video,
+    .video-frame.popup-pip-active .embed-frame {
+      border: none !important;
+      outline: none !important;
+      box-shadow: none !important;
       border-radius: 0 !important;
     }
 
-    .video-frame.mini-pip-active {
-      position: fixed !important;
-      bottom: max(12px, env(safe-area-inset-bottom)) !important;
-      right: max(12px, env(safe-area-inset-right)) !important;
-      top: auto !important;
-      left: auto !important;
-      width: 340px !important;
-      height: 192px !important;
-      aspect-ratio: 16 / 9 !important;
-      border: 2px solid #e11d48 !important;
-      border-radius: 8px !important;
-      box-shadow: 0 10px 28px rgba(0, 0, 0, 0.75) !important;
-      z-index: 2147483635 !important;
+    .pip-close-btn {
+      display: none;
+      position: absolute;
+      top: 6px;
+      right: 6px;
+      width: 26px;
+      height: 26px;
+      border-radius: 4px;
+      border: none;
+      background: rgba(15, 23, 42, 0.55);
+      color: #ffffff;
+      font-size: 14px;
+      font-weight: 800;
+      line-height: 1;
+      align-items: center;
+      justify-content: center;
+      cursor: pointer;
+      z-index: 2147483647;
+    }
+    .pip-close-btn:hover, .pip-close-btn:focus {
+      background: #e11d48;
+    }
+    .video-frame.popup-pip-active .pip-close-btn {
+      display: inline-flex;
+    }
+
+    .pip-move-handle {
+      display: none;
+      position: absolute;
+      top: 6px;
+      left: 34px;
+      width: 24px;
+      height: 24px;
+      border-radius: 4px;
+      border: none;
+      background: rgba(15, 23, 42, 0.55);
+      color: #f8fafc;
+      font-size: 12px;
+      font-weight: 800;
+      line-height: 1;
+      align-items: center;
+      justify-content: center;
+      cursor: move;
+      touch-action: none;
+      user-select: none;
+      z-index: 2147483647;
+    }
+    .pip-move-handle:hover {
+      background: rgba(56, 189, 248, 0.85);
+      color: #0f172a;
+    }
+    .video-frame.popup-pip-active .pip-move-handle {
+      display: inline-flex;
+    }
+
+    /* Four-Corner Resize Handles for Popup PiP */
+    .pip-resize-handle {
+      display: none;
+      position: absolute;
+      width: 22px;
+      height: 22px;
+      border-radius: 4px;
+      border: none;
+      background: rgba(15, 23, 42, 0.55);
+      color: #e2e8f0;
+      font-size: 11px;
+      font-weight: 800;
+      line-height: 1;
+      align-items: center;
+      justify-content: center;
+      touch-action: none;
+      user-select: none;
+      z-index: 2147483647;
+    }
+    .pip-resize-handle:hover {
+      background: rgba(56, 189, 248, 0.85);
+      color: #0f172a;
+    }
+    .pip-resize-tl {
+      top: 6px;
+      left: 6px;
+      cursor: nwse-resize;
+    }
+    .pip-resize-tr {
+      top: 6px;
+      right: 34px;
+      cursor: nesw-resize;
+    }
+    .pip-resize-bl {
+      bottom: 6px;
+      left: 6px;
+      cursor: nesw-resize;
+    }
+    .pip-resize-br {
+      bottom: 6px;
+      right: 6px;
+      cursor: nwse-resize;
+    }
+    .video-frame.popup-pip-active .pip-resize-handle {
+      display: inline-flex;
+    }
+
+    /* Hide other overlays inside Popup PiP so only clean video + resize/move/X remain */
+    .video-frame.popup-pip-active .player-bottom-controls,
+    .video-frame.popup-pip-active .ticker-overlay,
+    .video-frame.popup-pip-active .tv-osd {
+      display: none !important;
     }
 
     .video-frame:fullscreen,
@@ -390,26 +527,6 @@
       z-index: 2147483646;
     }
     .tv-osd.show { opacity: 1; }
-
-    /* Placeholder shown on main page while Desktop PiP window is open */
-    .pip-placeholder {
-      display: none;
-      width: 100%;
-      aspect-ratio: 16 / 9;
-      background: #0f172a;
-      color: #cbd5e1;
-      align-items: center;
-      justify-content: center;
-      flex-direction: column;
-      gap: 8px;
-      font-size: 14px;
-      font-weight: 700;
-      text-align: center;
-      padding: 12px;
-    }
-    .pip-placeholder.show {
-      display: flex;
-    }
 
     /* Right Category Tabs + Channel List */
     .channels-card {
@@ -592,9 +709,9 @@
         overflow-y: visible;
         gap: 5px;
       }
-      .video-frame.mini-pip-active {
-        width: 210px !important;
-        height: 118px !important;
+      .video-frame.popup-pip-active {
+        width: 240px;
+        height: 135px;
       }
     }
     @media (max-width: 480px) {
@@ -615,9 +732,9 @@
       .tile-img, .tile-auto-logo { height: 44px; margin-top: 9px; }
       .tile-name { font-size: 10.5px; }
       .auto-code { font-size: 13.5px; }
-      .video-frame.mini-pip-active {
-        width: 176px !important;
-        height: 100px !important;
+      .video-frame.popup-pip-active {
+        width: 200px;
+        height: 113px;
       }
       .ticker-track { font-size: 13px; }
     }
@@ -638,7 +755,6 @@
         <a href="#islamic" data-cat="Islamic" tabindex="0">Islamic</a>
         <a href="#english" data-cat="English" tabindex="0">English</a>
         <a href="#entertainment" data-cat="Entertainment" tabindex="0">Entertainment</a>
-        <a href="#news" data-cat="RCC" tabindex="0">RCC</a>
       </nav>
     </div>
   </header>
@@ -659,11 +775,17 @@
       </div>
 
       <div class="pip-placeholder" id="pipPlaceholder">
-        <span>পিকচার-ইন-পিকচার উইন্ডো চালু আছে</span>
-        <button type="button" class="ch-nav-btn" id="restorePipBtn" tabindex="0">মূল স্ক্রিনে ফিরিয়ে আনুন</button>
+        <span>পপআপ PiP চালু আছে</span>
+        <button type="button" class="ch-nav-btn" id="restorePipBtn" tabindex="0">মূল পেজে ফিরিয়ে আনুন</button>
       </div>
 
       <div class="video-frame" id="videoFrame" tabindex="0" role="region" aria-label="TV Player">
+        <button type="button" class="pip-resize-handle pip-resize-tl" data-corner="tl" title="ছোট/বড় করুন" tabindex="-1">↖</button>
+        <button type="button" class="pip-resize-handle pip-resize-tr" data-corner="tr" title="ছোট/বড় করুন" tabindex="-1">↗</button>
+        <button type="button" class="pip-resize-handle pip-resize-bl" data-corner="bl" title="ছোট/বড় করুন" tabindex="-1">↙</button>
+        <button type="button" class="pip-resize-handle pip-resize-br" data-corner="br" title="ছোট/বড় করুন" tabindex="-1">↘</button>
+        <button type="button" class="pip-move-handle" id="pipMoveHandle" title="সরান" tabindex="-1">✥</button>
+        <button type="button" class="pip-close-btn" id="pipCloseBtn" title="মূল পেজে ফিরুন" tabindex="0">✕</button>
         <div class="tv-osd" id="tvOsd">01 - Channel</div>
         <video id="video" autoplay playsinline webkit-playsinline preload="metadata" tabindex="-1"></video>
         <iframe
@@ -682,8 +804,8 @@
         <div class="player-bottom-controls" id="bottomControls">
           <button type="button" class="overlay-ctrl-btn" id="muteBtn" title="সাউন্ড মিউট / আনমিউট" tabindex="0">🔊</button>
           <button type="button" class="overlay-ctrl-btn" id="playPauseBtn" title="প্লে / পজ" tabindex="0">⏸</button>
-          <button type="button" class="overlay-ctrl-btn" id="pipBtn" title="পিকচার টু পিকচার" tabindex="0">PiP</button>
-          <button type="button" class="overlay-ctrl-btn" id="fsBtn" title="বড় স্ক্রিন" tabindex="0">⛶</button>
+          <button type="button" class="overlay-ctrl-btn" id="pipBtn" title="পপআপ PiP" tabindex="0">PiP</button>
+          <button type="button" class="overlay-ctrl-btn" id="fsBtn" title="বড় স্ক্রিন" tabindex="0">⛶</button>
         </div>
       </div>
     </section>
@@ -701,7 +823,7 @@
     // এখানে আপনার Google Apps Script Web App URL (https://script.google.com/macros/s/.../exec) বসান:
     const GAS_WEB_APP_URL = "https://script.google.com/macros/s/AKfycbyKjWZd9Vdeky_48EZIVlEAiV93qjZNYrv3xhHXotlOqozcB6FOCTnTBw8hJae650C85g/exec";
 
-    // Google Sheet অটো রিফ্রেশ সময় (মিলিসেকেন্ডে; ডিফল্ট ৩০ সেকেন্ড):
+    // Google Sheet অটো রিফ্রেশ সময় (মিলিসেকেন্ডে; ডিফল্ট ৩০ সেকেন্ড):
     const SHEET_SYNC_INTERVAL_MS = 30000;
 
     // .m3u TV Link URL দিন (একটি লিংক বা একাধিক লিংক অ্যারে আকারে দিতে পারেন):
@@ -713,7 +835,7 @@
     // ২) শুধু একটি নির্দিষ্ট চ্যানেল নম্বরে চালানোর লিখা:
     const SINGLE_CHANNEL_TICKER = {
       channel: 10,
-      text: "রিয়াদ মোবাইল সার্ভিসিং সেন্টার- এখানে মোবাইল, কম্পিউটার ও ইলেকট্রনিক্স যন্ত্রাংশ সার্ভিস করা হয়। মোবাইল আনলক ও ফ্লাস করা হয়। যোগাযোগ- 01718167671 তুল্লাপট্টি বাজার রহনপুর। "
+      text: "রিয়াদ মোবাইল সার্ভিসিং সেন্টার- এখানে মোবাইল, কম্পিউটার ও ইলেকট্রনিক্স যন্ত্রাংশ সার্ভিস করা হয়। মোবাইল আনলক ও ফ্লাস করা হয়। যোগাযোগ- 01718167671 তুল্লাপট্টি বাজার রহনপুর।"
     };
 
     // ৩) একাধিক আলাদা চ্যানেল নম্বরের জন্য আলাদা লিখা:
@@ -1010,10 +1132,12 @@
       return { code, bg, sub: "LIVE" };
     }
 
-    const playerCard = document.getElementById("playerCard");
     const pipPlaceholder = document.getElementById("pipPlaceholder");
     const restorePipBtn = document.getElementById("restorePipBtn");
     const videoFrame = document.getElementById("videoFrame");
+    const resizeHandles = document.querySelectorAll(".pip-resize-handle");
+    const pipMoveHandle = document.getElementById("pipMoveHandle");
+    const pipCloseBtn = document.getElementById("pipCloseBtn");
     const video = document.getElementById("video");
     const embedFrame = document.getElementById("embedFrame");
     const tickerOverlay = document.getElementById("tickerOverlay");
@@ -1036,9 +1160,7 @@
     let activeCategory = "All";
     let currentIndex = 0;
     let activePlayingUrl = "";
-    let activePlayingName = "";
     let isEmbedMode = false;
-    let isYouTubeChannel = false;
     let userPaused = false;
     let hls = null;
     let switchSeq = 0;
@@ -1049,8 +1171,8 @@
     let digitBuffer = "";
     let errorRetries = 0;
     let pseudoFullscreen = false;
-    let miniPipActive = false;
-    let docPipWindow = null;
+    let popupPipActive = false;
+    let nativeVideoPipActive = false;
     let manualTickerOverride = null;
 
     function resolveTickerTextForChannel(channelNumber) {
@@ -1096,127 +1218,282 @@
     }
 
     function isAnyPipActive() {
-      return Boolean((docPipWindow && !docPipWindow.closed) || document.pictureInPictureElement || miniPipActive);
+      return Boolean(popupPipActive || nativeVideoPipActive || document.pictureInPictureElement);
     }
 
-    function syncPipButtonUI() {
-      const active = isAnyPipActive();
-      pipBtn.classList.toggle("pip-active", active);
-      videoFrame.classList.toggle("mini-pip-active", miniPipActive);
-      videoFrame.classList.toggle("in-doc-pip", Boolean(docPipWindow && !docPipWindow.closed));
-      pipPlaceholder.classList.toggle("show", Boolean(docPipWindow && !docPipWindow.closed));
-    }
-
-    function restoreFromDocPip() {
-      if (videoFrame.parentNode !== playerCard) {
-        playerCard.appendChild(videoFrame);
+    function ensureAlwaysOnTop() {
+      if (!popupPipActive) return;
+      if (videoFrame.parentNode !== document.body) {
+        document.body.appendChild(videoFrame);
       }
-      if (docPipWindow && !docPipWindow.closed) {
-        try { docPipWindow.close(); } catch (_e) {}
-      }
-      docPipWindow = null;
-      syncPipButtonUI();
+      videoFrame.style.zIndex = "2147483647";
     }
 
-    async function togglePictureInPicture() {
+    function syncPipUI() {
+      const anyPip = isAnyPipActive();
+      const showFloatingPopup = popupPipActive && !nativeVideoPipActive;
+      pipBtn.classList.toggle("pip-active", anyPip);
+      videoFrame.classList.toggle("popup-pip-active", showFloatingPopup);
+      pipPlaceholder.classList.toggle("show", anyPip);
+      if (!showFloatingPopup) {
+        const playerCard = document.getElementById("playerCard");
+        if (playerCard && videoFrame.parentNode !== playerCard) {
+          playerCard.appendChild(videoFrame);
+        }
+        videoFrame.style.width = "";
+        videoFrame.style.height = "";
+        videoFrame.style.left = "";
+        videoFrame.style.top = "";
+        videoFrame.style.right = "";
+        videoFrame.style.bottom = "";
+        videoFrame.style.zIndex = "";
+      } else {
+        ensureAlwaysOnTop();
+      }
+    }
+
+    function updatePipMediaSessionMetadata() {
+      if ("mediaSession" in navigator && CHANNELS[currentIndex]) {
+        try {
+          const ch = CHANNELS[currentIndex];
+          const chNumStr = String(currentIndex + 1).padStart(2, "0");
+          navigator.mediaSession.metadata = new MediaMetadata({
+            title: `${chNumStr} - ${ch.name || "TV Channel"}`,
+            artist: ch.category || "RCC TV",
+            artwork: ch.logo ? [{ src: ch.logo, sizes: "192x192", type: "image/png" }] : []
+          });
+        } catch (_e) {}
+      }
+    }
+
+    async function openPopupPip() {
       if (isFullscreenActive()) {
         exitFrameFullscreen();
       }
 
-      if (docPipWindow && !docPipWindow.closed) {
-        restoreFromDocPip();
-        return;
-      }
-
-      if (document.pictureInPictureElement) {
-        try { await document.exitPictureInPicture(); } catch (_e) {}
-        miniPipActive = false;
-        syncPipButtonUI();
-        return;
-      }
-
-      if (miniPipActive) {
-        miniPipActive = false;
-        syncPipButtonUI();
-        return;
-      }
-
-      if (!isYouTubeChannel && "documentPictureInPicture" in window && window.documentPictureInPicture && typeof window.documentPictureInPicture.requestWindow === "function") {
+      // Use native Video PiP for non-embed video streams so OS keeps it on top across windows/apps
+      if (!isEmbedMode && document.pictureInPictureEnabled && typeof video.requestPictureInPicture === "function" && video.readyState >= 1) {
         try {
-          const pipWin = await window.documentPictureInPicture.requestWindow({
-            width: 420,
-            height: 236
-          });
-          docPipWindow = pipWin;
-
-          document.querySelectorAll("style, link[rel='stylesheet']").forEach((styleNode) => {
-            pipWin.document.head.appendChild(styleNode.cloneNode(true));
-          });
-          pipWin.document.body.style.margin = "0";
-          pipWin.document.body.style.background = "#000";
-          pipWin.document.body.style.overflow = "hidden";
-
-          pipWin.document.body.appendChild(videoFrame);
-          syncPipButtonUI();
-
-          pipWin.addEventListener("click", () => {
-            try {
-              pipWin.focus();
-              videoFrame.focus({ preventScroll: true });
-            } catch (_e) {}
-          }, true);
-
-          pipWin.document.addEventListener("keydown", handleRemoteKeyEvent, true);
-
-          pipWin.addEventListener("pagehide", () => {
-            if (videoFrame.parentNode !== playerCard) {
-              playerCard.appendChild(videoFrame);
-            }
-            docPipWindow = null;
-            syncPipButtonUI();
-          });
-
-          try {
-            pipWin.focus();
-            videoFrame.focus({ preventScroll: true });
-          } catch (_e) {}
-          showOsd("PiP ON - নম্বর চাপলে চ্যানেল বদলাবে");
+          await video.requestPictureInPicture();
+          nativeVideoPipActive = true;
+          popupPipActive = false;
+          syncPipUI();
+          updatePipMediaSessionMetadata();
           return;
         } catch (_e) {
-          docPipWindow = null;
+          nativeVideoPipActive = false;
         }
       }
 
-      if (!isEmbedMode && document.pictureInPictureEnabled && typeof video.requestPictureInPicture === "function") {
-        try {
-          await video.requestPictureInPicture();
-          syncPipButtonUI();
-          showOsd("PiP ON");
-          return;
-        } catch (_e) {}
-      }
-
-      miniPipActive = true;
-      syncPipButtonUI();
+      popupPipActive = true;
+      nativeVideoPipActive = false;
+      syncPipUI();
       try { videoFrame.focus({ preventScroll: true }); } catch (_e) {}
-      showOsd("MINI PiP ON - নম্বর চাপলে চ্যানেল বদলাবে");
     }
 
-    restorePipBtn.addEventListener("click", restoreFromDocPip);
+    async function closePopupPipToMainPage() {
+      popupPipActive = false;
+      nativeVideoPipActive = false;
+      if (document.pictureInPictureElement && typeof document.exitPictureInPicture === "function") {
+        try { await document.exitPictureInPicture(); } catch (_e) {}
+      }
+      syncPipUI();
+      if (!isEmbedMode && !userPaused && video.paused && video.src) {
+        video.play().catch(() => {});
+      }
+      try { videoFrame.scrollIntoView({ block: "nearest", behavior: "auto" }); } catch (_e) {}
+    }
+
+    function togglePopupPip() {
+      if (isAnyPipActive()) closePopupPipToMainPage();
+      else openPopupPip();
+    }
 
     video.addEventListener("enterpictureinpicture", () => {
-      syncPipButtonUI();
+      nativeVideoPipActive = true;
+      syncPipUI();
+      updatePipMediaSessionMetadata();
     });
 
     video.addEventListener("leavepictureinpicture", () => {
-      miniPipActive = false;
-      syncPipButtonUI();
+      nativeVideoPipActive = false;
+      popupPipActive = false;
+      syncPipUI();
+    });
+
+    // Four-corner resize state for Popup PiP
+    let resizingPip = false;
+    let resizeCorner = "tl";
+    let resizeStartX = 0;
+    let resizeStartY = 0;
+    let resizeStartLeft = 0;
+    let resizeStartTop = 0;
+    let resizeStartW = 0;
+    let resizeStartH = 0;
+
+    // Move Popup PiP freely from move handle
+    let movingPip = false;
+    let moveStartX = 0;
+    let moveStartY = 0;
+    let moveStartLeft = 0;
+    let moveStartTop = 0;
+
+    function getClientPoint(ev) {
+      if (ev.touches && ev.touches.length) {
+        return { x: ev.touches[0].clientX, y: ev.touches[0].clientY };
+      }
+      if (ev.changedTouches && ev.changedTouches.length) {
+        return { x: ev.changedTouches[0].clientX, y: ev.changedTouches[0].clientY };
+      }
+      return { x: ev.clientX, y: ev.clientY };
+    }
+
+    function onResizeMove(ev) {
+      if (!resizingPip || !popupPipActive) return;
+      if (ev.cancelable) ev.preventDefault();
+      ensureAlwaysOnTop();
+      const pt = getClientPoint(ev);
+      const dx = pt.x - resizeStartX;
+      const dy = pt.y - resizeStartY;
+      const minW = 170;
+      const minH = 96;
+      const maxW = Math.floor(window.innerWidth * 0.96);
+      const maxH = Math.floor(window.innerHeight * 0.88);
+
+      let nextW = resizeStartW;
+      let nextH = resizeStartH;
+      let nextLeft = resizeStartLeft;
+      let nextTop = resizeStartTop;
+
+      if (resizeCorner === "tl") {
+        nextW = Math.max(minW, Math.min(maxW, resizeStartW - dx));
+        nextH = Math.max(minH, Math.min(maxH, resizeStartH - dy));
+        nextLeft = resizeStartLeft + (resizeStartW - nextW);
+        nextTop = resizeStartTop + (resizeStartH - nextH);
+      } else if (resizeCorner === "tr") {
+        nextW = Math.max(minW, Math.min(maxW, resizeStartW + dx));
+        nextH = Math.max(minH, Math.min(maxH, resizeStartH - dy));
+        nextTop = resizeStartTop + (resizeStartH - nextH);
+      } else if (resizeCorner === "bl") {
+        nextW = Math.max(minW, Math.min(maxW, resizeStartW - dx));
+        nextH = Math.max(minH, Math.min(maxH, resizeStartH + dy));
+        nextLeft = resizeStartLeft + (resizeStartW - nextW);
+      } else if (resizeCorner === "br") {
+        nextW = Math.max(minW, Math.min(maxW, resizeStartW + dx));
+        nextH = Math.max(minH, Math.min(maxH, resizeStartH + dy));
+      }
+
+      nextLeft = Math.max(0, Math.min(window.innerWidth - nextW, nextLeft));
+      nextTop = Math.max(0, Math.min(window.innerHeight - nextH, nextTop));
+
+      videoFrame.style.left = `${nextLeft}px`;
+      videoFrame.style.top = `${nextTop}px`;
+      videoFrame.style.right = "auto";
+      videoFrame.style.bottom = "auto";
+      videoFrame.style.width = `${nextW}px`;
+      videoFrame.style.height = `${nextH}px`;
+    }
+
+    function stopResizePip() {
+      if (!resizingPip) return;
+      resizingPip = false;
+      document.removeEventListener("mousemove", onResizeMove);
+      document.removeEventListener("mouseup", stopResizePip);
+      document.removeEventListener("touchmove", onResizeMove);
+      document.removeEventListener("touchend", stopResizePip);
+    }
+
+    function startResizePip(ev) {
+      if (!popupPipActive) return;
+      ev.preventDefault();
+      ev.stopPropagation();
+      ensureAlwaysOnTop();
+      try { videoFrame.focus({ preventScroll: true }); } catch (_e) {}
+      const handle = ev.currentTarget;
+      resizeCorner = (handle && handle.dataset && handle.dataset.corner) || "tl";
+      const pt = getClientPoint(ev);
+      const rect = videoFrame.getBoundingClientRect();
+      resizingPip = true;
+      resizeStartX = pt.x;
+      resizeStartY = pt.y;
+      resizeStartLeft = rect.left;
+      resizeStartTop = rect.top;
+      resizeStartW = rect.width;
+      resizeStartH = rect.height;
+      document.addEventListener("mousemove", onResizeMove, { passive: false });
+      document.addEventListener("mouseup", stopResizePip);
+      document.addEventListener("touchmove", onResizeMove, { passive: false });
+      document.addEventListener("touchend", stopResizePip);
+    }
+
+    function onMoveDrag(ev) {
+      if (!movingPip || !popupPipActive) return;
+      if (ev.cancelable) ev.preventDefault();
+      ensureAlwaysOnTop();
+      const pt = getClientPoint(ev);
+      const rect = videoFrame.getBoundingClientRect();
+      const maxLeft = Math.max(0, window.innerWidth - rect.width);
+      const maxTop = Math.max(0, window.innerHeight - rect.height);
+      const nextLeft = Math.max(0, Math.min(maxLeft, moveStartLeft + (pt.x - moveStartX)));
+      const nextTop = Math.max(0, Math.min(maxTop, moveStartTop + (pt.y - moveStartY)));
+      videoFrame.style.left = `${nextLeft}px`;
+      videoFrame.style.top = `${nextTop}px`;
+      videoFrame.style.right = "auto";
+      videoFrame.style.bottom = "auto";
+    }
+
+    function stopMovePip() {
+      if (!movingPip) return;
+      movingPip = false;
+      document.removeEventListener("mousemove", onMoveDrag);
+      document.removeEventListener("mouseup", stopMovePip);
+      document.removeEventListener("touchmove", onMoveDrag);
+      document.removeEventListener("touchend", stopMovePip);
+    }
+
+    function startMovePip(ev) {
+      if (!popupPipActive) return;
+      ev.preventDefault();
+      ev.stopPropagation();
+      ensureAlwaysOnTop();
+      try { videoFrame.focus({ preventScroll: true }); } catch (_e) {}
+      const pt = getClientPoint(ev);
+      const rect = videoFrame.getBoundingClientRect();
+      movingPip = true;
+      moveStartX = pt.x;
+      moveStartY = pt.y;
+      moveStartLeft = rect.left;
+      moveStartTop = rect.top;
+      document.addEventListener("mousemove", onMoveDrag, { passive: false });
+      document.addEventListener("mouseup", stopMovePip);
+      document.addEventListener("touchmove", onMoveDrag, { passive: false });
+      document.addEventListener("touchend", stopMovePip);
+    }
+
+    resizeHandles.forEach((btn) => {
+      btn.addEventListener("mousedown", startResizePip);
+      btn.addEventListener("touchstart", startResizePip, { passive: false });
+    });
+
+    pipMoveHandle.addEventListener("mousedown", startMovePip);
+    pipMoveHandle.addEventListener("touchstart", startMovePip, { passive: false });
+
+    pipCloseBtn.addEventListener("click", (e) => {
+      e.preventDefault();
+      e.stopPropagation();
+      closePopupPipToMainPage();
+    });
+
+    restorePipBtn.addEventListener("click", (e) => {
+      e.preventDefault();
+      e.stopPropagation();
+      closePopupPipToMainPage();
     });
 
     pipBtn.addEventListener("click", (e) => {
       e.preventDefault();
       e.stopPropagation();
-      togglePictureInPicture();
+      togglePopupPip();
     });
 
     function syncControlButtonsUI() {
@@ -1224,7 +1501,7 @@
       muteBtn.textContent = isMuted ? "🔇" : "🔊";
       muteBtn.classList.toggle("muted", isMuted);
       playPauseBtn.textContent = (video.paused || userPaused) ? "▶" : "⏸";
-      syncPipButtonUI();
+      syncPipUI();
     }
 
     function toggleMuteSound() {
@@ -1280,9 +1557,7 @@
       switchSeq++;
       cleanupPlayer();
       activePlayingUrl = "";
-      activePlayingName = "";
       isEmbedMode = false;
-      isYouTubeChannel = false;
       curChNum.textContent = "--";
       nowPlaying.textContent = statusMessage || "চ্যানেল বন্ধ আছে";
       topLogoWrap.innerHTML = "";
@@ -1378,7 +1653,7 @@
         renderGrid();
 
         if (!CHANNELS.length) {
-          stopPlayerCompletely("শিটে কোনো সক্রিয় চ্যানেল নেই");
+          stopPlayerCompletely("শিটে কোনো সক্রিয় চ্যানেল নেই");
           return;
         }
 
@@ -1399,8 +1674,8 @@
           updateTopLogo(CHANNELS[currentIndex]);
           highlightActiveTile();
         } else {
-          stopPlayerCompletely("চ্যানেল রিমুভ/পরিবর্তন হয়েছে");
-          showOsd("চ্যানেল আপডেট হয়েছে");
+          stopPlayerCompletely("চ্যানেল রিমুভ/পরিবর্তন হয়েছে");
+          showOsd("চ্যানেল আপডেট হয়েছে");
           const fallbackIdx = Math.min(currentIndex, CHANNELS.length - 1);
           playChannelByIndex(fallbackIdx, true);
         }
@@ -1457,12 +1732,9 @@
 
     function enterFrameFullscreen() {
       if (isFullscreenActive()) return;
-      if (docPipWindow && !docPipWindow.closed) {
-        restoreFromDocPip();
-      }
-      if (miniPipActive) {
-        miniPipActive = false;
-        syncPipButtonUI();
+      if (popupPipActive) {
+        popupPipActive = false;
+        syncPipUI();
       }
       const req =
         videoFrame.requestFullscreen ||
@@ -1514,21 +1786,24 @@
     }
 
     videoFrame.addEventListener("click", (e) => {
-      if (e.target && e.target.closest && e.target.closest("#bottomControls")) {
+      if (
+        e.target &&
+        e.target.closest &&
+        (
+          e.target.closest("#bottomControls") ||
+          e.target.closest("#pipCloseBtn") ||
+          e.target.closest(".pip-resize-handle") ||
+          e.target.closest("#pipMoveHandle")
+        )
+      ) {
         return;
       }
       e.preventDefault();
       e.stopPropagation();
 
-      try {
-        if (docPipWindow && !docPipWindow.closed) {
-          docPipWindow.focus();
-        }
-        videoFrame.focus({ preventScroll: true });
-      } catch (_e) {}
+      try { videoFrame.focus({ preventScroll: true }); } catch (_e) {}
 
-      if (docPipWindow && !docPipWindow.closed) {
-        showOsd("নম্বর চাপুন (CH 01-" + String(CHANNELS.length).padStart(2, "0") + ")");
+      if (popupPipActive) {
         return;
       }
 
@@ -1546,8 +1821,8 @@
         clearTimeout(clickTimer);
         clickTimer = null;
       }
-      if (docPipWindow && !docPipWindow.closed) {
-        restoreFromDocPip();
+      if (isAnyPipActive()) {
+        closePopupPipToMainPage();
         return;
       }
       toggleFrameFullscreen();
@@ -1697,7 +1972,7 @@
         const idx = Number(tile.dataset.globalIndex);
         const isActive = idx === currentIndex;
         tile.classList.toggle("active", isActive);
-        if (isActive && !isFullscreenActive() && !docPipWindow && window.innerWidth > 960) {
+        if (isActive && !isFullscreenActive() && !isAnyPipActive() && window.innerWidth > 960) {
           tile.scrollIntoView({ block: "nearest", behavior: "auto" });
         }
       });
@@ -1715,7 +1990,6 @@
       const seq = ++switchSeq;
       let streamUrl = (channel.url || "").trim();
       activePlayingUrl = streamUrl;
-      activePlayingName = (channel.name || "").trim();
       const fromUserAction = !isInitialAutoplay;
       const chNumStr = String(currentIndex + 1).padStart(2, "0");
 
@@ -1725,11 +1999,12 @@
       applyTickerText();
       showOsd(`${chNumStr} - ${channel.name || "TV Channel"}`);
       highlightActiveTile();
+      ensureAlwaysOnTop();
+      updatePipMediaSessionMetadata();
 
       cleanupPlayer();
       if (!streamUrl) {
         isEmbedMode = false;
-        isYouTubeChannel = false;
         return;
       }
 
@@ -1755,12 +2030,6 @@
 
       if (embedUrl) {
         isEmbedMode = true;
-        isYouTubeChannel = Boolean(ytEmbedUrl);
-        if (isYouTubeChannel && docPipWindow && !docPipWindow.closed) {
-          restoreFromDocPip();
-          miniPipActive = true;
-          syncPipButtonUI();
-        }
         video.style.display = "none";
         embedFrame.style.display = "block";
         embedFrame.src = embedUrl;
@@ -1769,7 +2038,6 @@
       }
 
       isEmbedMode = false;
-      isYouTubeChannel = false;
       video.style.display = "block";
       embedFrame.style.display = "none";
 
@@ -1777,7 +2045,6 @@
       if (video.volume === 0) video.volume = 1.0;
       syncControlButtonsUI();
 
-      // স্লো ইন্টারনেট ও স্মার্ট টিভির জন্য দ্রুত প্লে-স্টার্ট এবং কম বাফার প্রেসার
       if (Hls.isSupported()) {
         const instance = new Hls({
           enableWorker: true,
@@ -1843,6 +2110,17 @@
 
     function nextChannel() { stepCategoryChannel(1); }
     function prevChannel() { stepCategoryChannel(-1); }
+
+    if ("mediaSession" in navigator) {
+      try {
+        navigator.mediaSession.setActionHandler("nexttrack", () => {
+          if (isAnyPipActive()) nextChannel();
+        });
+        navigator.mediaSession.setActionHandler("previoustrack", () => {
+          if (isAnyPipActive()) prevChannel();
+        });
+      } catch (_e) {}
+    }
 
     function createAutoLogoElement(channel) {
       const meta = getAutoLogoMeta(channel.name);
@@ -1995,7 +2273,6 @@
       const code = e.keyCode || e.which || 0;
       const key = e.key || "";
       const inFs = isFullscreenActive();
-      const inDocPip = Boolean(docPipWindow && !docPipWindow.closed);
       const activeEl = e.target || document.activeElement;
       const activeTag = activeEl ? activeEl.tagName : "";
 
@@ -2015,17 +2292,10 @@
           exitFrameFullscreen();
           return;
         }
-        if (inDocPip) {
+        if (isAnyPipActive()) {
           e.preventDefault();
           e.stopPropagation();
-          restoreFromDocPip();
-          return;
-        }
-        if (miniPipActive) {
-          e.preventDefault();
-          e.stopPropagation();
-          miniPipActive = false;
-          syncPipButtonUI();
+          closePopupPipToMainPage();
           return;
         }
       }
@@ -2034,6 +2304,9 @@
         e.preventDefault();
         e.stopPropagation();
         nextChannel();
+        if (popupPipActive) {
+          try { videoFrame.focus({ preventScroll: true }); } catch (_e) {}
+        }
         return;
       }
 
@@ -2041,20 +2314,29 @@
         e.preventDefault();
         e.stopPropagation();
         prevChannel();
+        if (popupPipActive) {
+          try { videoFrame.focus({ preventScroll: true }); } catch (_e) {}
+        }
         return;
       }
 
-      if (inFs || inDocPip) {
+      if (inFs || isAnyPipActive()) {
         if (key === "ArrowUp" || code === 38) {
           e.preventDefault();
           e.stopPropagation();
           nextChannel();
+          if (popupPipActive) {
+            try { videoFrame.focus({ preventScroll: true }); } catch (_e) {}
+          }
           return;
         }
         if (key === "ArrowDown" || code === 40) {
           e.preventDefault();
           e.stopPropagation();
           prevChannel();
+          if (popupPipActive) {
+            try { videoFrame.focus({ preventScroll: true }); } catch (_e) {}
+          }
           return;
         }
       }
@@ -2085,6 +2367,9 @@
           digitBuffer = "";
           if (targetNum >= 1 && targetNum <= CHANNELS.length) {
             playChannelByIndex(targetNum - 1, false);
+            if (popupPipActive) {
+              try { videoFrame.focus({ preventScroll: true }); } catch (_e) {}
+            }
           } else {
             showOsd("চ্যানেল নম্বর পাওয়া যায়নি");
           }
