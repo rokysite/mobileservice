@@ -1,0 +1,2091 @@
+<!DOCTYPE html>
+<html lang="bn">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover">
+  <title>RCC TV</title>
+  <script src="https://cdn.jsdelivr.net/npm/hls.js@latest"></script>
+  <style>
+    * { box-sizing: border-box; margin: 0; padding: 0; }
+    html, body {
+      max-width: 100%;
+      overflow-x: hidden;
+      font-family: "Hind Siliguri", Arial, sans-serif;
+      background: #141619;
+      color: #f1f5f9;
+      font-size: 16px;
+    }
+
+    /* TV / Remote Focus Visibility */
+    :focus-visible {
+      outline: 3px solid #38bdf8 !important;
+      outline-offset: 2px !important;
+    }
+
+    /* Compact Top Bar */
+    .topnav {
+      background: #1b1e23;
+      border-bottom: 1px solid #2b303a;
+      padding: 6px 10px;
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 8px;
+      flex-wrap: wrap;
+    }
+    .brand-nav {
+      display: flex;
+      align-items: center;
+      gap: 10px;
+      flex-wrap: wrap;
+      min-width: 0;
+      width: 100%;
+    }
+    .brand {
+      display: flex;
+      align-items: center;
+      gap: 6px;
+      font-weight: 800;
+      font-size: 18px;
+      color: #ffffff;
+      letter-spacing: 0.3px;
+      flex-shrink: 0;
+    }
+    .brand-badge {
+      background: #e11d48;
+      color: #fff;
+      font-size: 12px;
+      padding: 2px 6px;
+      border-radius: 4px;
+    }
+    .nav-links {
+      display: flex;
+      align-items: center;
+      gap: 6px;
+      font-size: 14px;
+      color: #cbd5e1;
+      flex-wrap: wrap;
+    }
+    .nav-links a {
+      color: #cbd5e1;
+      text-decoration: none;
+      padding: 4px 8px;
+      border-radius: 4px;
+      font-weight: 700;
+    }
+    .nav-links a:hover, .nav-links a.active, .nav-links a:focus {
+      color: #ffffff;
+      background: #282d37;
+    }
+
+    /* Main Grid Layout */
+    .main-wrap {
+      max-width: 1320px;
+      margin: 8px auto;
+      padding: 0 8px 14px;
+      display: grid;
+      grid-template-columns: minmax(0, 1.5fr) minmax(0, 1.05fr);
+      gap: 10px;
+      align-items: start;
+    }
+
+    /* Left Player Section */
+    .player-card {
+      background: #1b1e23;
+      border: 1px solid #2c313b;
+      border-radius: 6px;
+      overflow: hidden;
+      min-width: 0;
+    }
+    .player-header {
+      background: #22262e;
+      padding: 6px 10px;
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 8px;
+      flex-wrap: wrap;
+      border-bottom: 1px solid #2e3440;
+    }
+    .watching-info {
+      display: flex;
+      align-items: center;
+      gap: 6px;
+      font-size: 15px;
+      font-weight: 700;
+      min-width: 0;
+      flex: 1 1 200px;
+    }
+    .live-tag {
+      background: #dc2626;
+      color: #fff;
+      font-size: 11px;
+      font-weight: 800;
+      padding: 2px 6px;
+      border-radius: 3px;
+      flex-shrink: 0;
+    }
+    .ch-num-badge {
+      background: #334155;
+      color: #f8fafc;
+      font-size: 12px;
+      font-weight: 800;
+      padding: 2px 6px;
+      border-radius: 3px;
+      flex-shrink: 0;
+    }
+    .top-logo-wrap {
+      height: 26px;
+      min-width: 32px;
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      flex-shrink: 0;
+    }
+    .top-logo-img {
+      height: 24px;
+      max-width: 48px;
+      object-fit: contain;
+      background: #ffffff;
+      border-radius: 4px;
+      padding: 2px;
+      display: block;
+    }
+    .top-auto-logo {
+      height: 24px;
+      min-width: 32px;
+      padding: 0 6px;
+      border-radius: 4px;
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      font-size: 11px;
+      font-weight: 800;
+      color: #ffffff;
+      letter-spacing: 0.3px;
+    }
+    .cur-ch-text {
+      white-space: nowrap;
+      overflow: hidden;
+      text-overflow: ellipsis;
+      font-size: 15px;
+    }
+    .remote-controls {
+      display: flex;
+      align-items: center;
+      gap: 5px;
+      flex-wrap: wrap;
+      flex-shrink: 0;
+    }
+    .ch-nav-btn {
+      background: #2c3340;
+      color: #f8fafc;
+      border: 1px solid #475569;
+      padding: 4px 9px;
+      border-radius: 4px;
+      font-size: 13px;
+      font-weight: 700;
+      cursor: pointer;
+    }
+    .ch-nav-btn:hover, .ch-nav-btn:focus {
+      background: #e11d48;
+      border-color: #e11d48;
+    }
+
+    /* Fullscreen & Mini-PiP Container (PC, Mobile & Smart TV) */
+    .video-frame {
+      background: #000;
+      position: relative;
+      width: 100%;
+      aspect-ratio: 16 / 9;
+      cursor: pointer;
+      overflow: hidden;
+    }
+
+    .video-frame.in-doc-pip {
+      width: 100vw !important;
+      height: 100vh !important;
+      aspect-ratio: auto !important;
+      border-radius: 0 !important;
+    }
+
+    .video-frame.mini-pip-active {
+      position: fixed !important;
+      bottom: max(12px, env(safe-area-inset-bottom)) !important;
+      right: max(12px, env(safe-area-inset-right)) !important;
+      top: auto !important;
+      left: auto !important;
+      width: 340px !important;
+      height: 192px !important;
+      aspect-ratio: 16 / 9 !important;
+      border: 2px solid #e11d48 !important;
+      border-radius: 8px !important;
+      box-shadow: 0 10px 28px rgba(0, 0, 0, 0.75) !important;
+      z-index: 2147483635 !important;
+    }
+
+    .video-frame:fullscreen,
+    .video-frame:-webkit-full-screen,
+    .video-frame:-moz-full-screen,
+    .video-frame:-ms-fullscreen,
+    .video-frame.tv-pseudo-fs {
+      position: fixed !important;
+      inset: 0 !important;
+      top: 0 !important;
+      left: 0 !important;
+      right: 0 !important;
+      bottom: 0 !important;
+      width: 100vw !important;
+      width: 100dvw !important;
+      height: 100vh !important;
+      height: 100dvh !important;
+      max-width: none !important;
+      max-height: none !important;
+      aspect-ratio: auto !important;
+      border-radius: 0 !important;
+      margin: 0 !important;
+      padding: 0 !important;
+      background: #000 !important;
+      z-index: 2147483640 !important;
+      display: flex !important;
+      align-items: center !important;
+      justify-content: center !important;
+    }
+
+    body.is-tv-fullscreen .topnav,
+    body.is-tv-fullscreen .player-header,
+    body.is-tv-fullscreen .channels-card,
+    .video-frame:fullscreen .player-header,
+    .video-frame:-webkit-full-screen .player-header,
+    .video-frame.tv-pseudo-fs .player-header {
+      display: none !important;
+    }
+
+    .video-frame:fullscreen video,
+    .video-frame:-webkit-full-screen video,
+    .video-frame:-moz-full-screen video,
+    .video-frame:-ms-fullscreen video,
+    .video-frame.tv-pseudo-fs video,
+    .video-frame:fullscreen .embed-frame,
+    .video-frame:-webkit-full-screen .embed-frame,
+    .video-frame:-moz-full-screen .embed-frame,
+    .video-frame:-ms-fullscreen .embed-frame,
+    .video-frame.tv-pseudo-fs .embed-frame {
+      position: relative !important;
+      width: 100% !important;
+      height: 100% !important;
+      max-width: 100vw !important;
+      max-height: 100vh !important;
+      max-height: 100dvh !important;
+      aspect-ratio: auto !important;
+      object-fit: contain !important;
+      background: #000 !important;
+    }
+
+    video {
+      width: 100%;
+      height: 100%;
+      display: block;
+      background: #000;
+      border: 0;
+    }
+    .embed-frame {
+      display: none;
+      position: absolute;
+      inset: 0;
+      width: 100%;
+      height: 100%;
+      border: 0;
+      background: #000;
+    }
+
+    /* Lighter, Translucent Bottom-Right Control Bar (Mute + Play/Pause + PiP + Fullscreen) */
+    .player-bottom-controls {
+      position: absolute;
+      bottom: max(8px, env(safe-area-inset-bottom));
+      right: max(10px, env(safe-area-inset-right));
+      display: flex;
+      align-items: center;
+      gap: 5px;
+      z-index: 2147483645;
+    }
+    .overlay-ctrl-btn {
+      background: rgba(15, 23, 42, 0.28);
+      color: rgba(255, 255, 255, 0.9);
+      border: 1px solid rgba(255, 255, 255, 0.18);
+      padding: 4px 8px;
+      border-radius: 4px;
+      font-size: 12.5px;
+      font-weight: 700;
+      cursor: pointer;
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      gap: 4px;
+      opacity: 0.72;
+      transition: background 0.15s ease, opacity 0.15s ease;
+    }
+    .overlay-ctrl-btn:hover, .overlay-ctrl-btn:focus {
+      opacity: 1;
+      background: rgba(225, 29, 72, 0.62);
+      border-color: rgba(255, 255, 255, 0.35);
+      color: #fff;
+    }
+    .overlay-ctrl-btn.muted {
+      background: rgba(153, 27, 27, 0.45);
+      border-color: rgba(239, 68, 68, 0.45);
+      opacity: 0.85;
+    }
+    .overlay-ctrl-btn.pip-active {
+      background: rgba(225, 29, 72, 0.65);
+      border-color: rgba(244, 63, 94, 0.6);
+      opacity: 0.95;
+    }
+
+    /* Optional Bottom Scrolling Text Overlay (Zero background when inactive/empty) */
+    .ticker-overlay {
+      display: none;
+      position: absolute;
+      left: 0;
+      right: 0;
+      bottom: max(36px, calc(env(safe-area-inset-bottom) + 28px));
+      background: transparent;
+      pointer-events: none;
+      overflow: hidden;
+      white-space: nowrap;
+      z-index: 2147483644;
+      padding: 2px 0;
+    }
+    .ticker-overlay.active {
+      display: block;
+    }
+    .ticker-track {
+      display: inline-block;
+      padding-left: 100%;
+      color: #ffffff;
+      font-size: 15px;
+      font-weight: 700;
+      text-shadow: 0 1px 3px rgba(0, 0, 0, 0.95), 0 0 8px rgba(0, 0, 0, 0.85);
+      animation: tickerScroll 18s linear infinite;
+    }
+    @keyframes tickerScroll {
+      0% { transform: translate3d(0, 0, 0); }
+      100% { transform: translate3d(-100%, 0, 0); }
+    }
+
+    /* TV OSD Overlay */
+    .tv-osd {
+      position: absolute;
+      top: max(12px, env(safe-area-inset-top));
+      left: max(12px, env(safe-area-inset-left));
+      background: rgba(15, 23, 42, 0.9);
+      border: 1px solid #e11d48;
+      color: #fff;
+      padding: 6px 12px;
+      border-radius: 6px;
+      font-size: 15px;
+      font-weight: 700;
+      pointer-events: none;
+      opacity: 0;
+      transition: opacity 0.2s ease;
+      z-index: 2147483646;
+    }
+    .tv-osd.show { opacity: 1; }
+
+    /* Placeholder shown on main page while Desktop PiP window is open */
+    .pip-placeholder {
+      display: none;
+      width: 100%;
+      aspect-ratio: 16 / 9;
+      background: #0f172a;
+      color: #cbd5e1;
+      align-items: center;
+      justify-content: center;
+      flex-direction: column;
+      gap: 8px;
+      font-size: 14px;
+      font-weight: 700;
+      text-align: center;
+      padding: 12px;
+    }
+    .pip-placeholder.show {
+      display: flex;
+    }
+
+    /* Right Category Tabs + Channel List */
+    .channels-card {
+      background: #1b1e23;
+      border: 1px solid #2c313b;
+      border-radius: 6px;
+      padding: 6px;
+      min-width: 0;
+    }
+    .cat-header-row {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 6px;
+      flex-wrap: wrap;
+      padding-bottom: 5px;
+      margin-bottom: 6px;
+      border-bottom: 1px solid #2b303a;
+    }
+    .cat-count-label {
+      font-size: 11px;
+      color: #94a3b8;
+      font-weight: 700;
+      white-space: nowrap;
+      flex-shrink: 0;
+    }
+    .cat-tabs {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 4px;
+      flex: 1 1 200px;
+      min-width: 0;
+    }
+    .cat-btn {
+      background: #252a33;
+      color: #cbd5e1;
+      border: 1px solid #343b48;
+      padding: 3px 8px;
+      border-radius: 4px;
+      font-size: 12px;
+      font-weight: 700;
+      cursor: pointer;
+      white-space: nowrap;
+    }
+    .cat-btn:hover, .cat-btn:focus {
+      background: #303744;
+      color: #fff;
+    }
+    .cat-btn.active {
+      background: #e11d48;
+      border-color: #e11d48;
+      color: #fff;
+    }
+
+    /* Wrapping Channel Grid (Larger Logos) */
+    .logo-grid {
+      display: grid;
+      grid-template-columns: repeat(auto-fill, minmax(108px, 1fr));
+      gap: 5px;
+      max-height: 460px;
+      overflow-y: auto;
+      scroll-behavior: smooth;
+      padding: 2px;
+    }
+    .empty-cat-msg {
+      grid-column: 1 / -1;
+      background: #22262e;
+      border: 1px dashed #374151;
+      border-radius: 6px;
+      padding: 18px 10px;
+      text-align: center;
+      color: #cbd5e1;
+      font-size: 13px;
+      font-weight: 700;
+    }
+    .tile-btn {
+      position: relative;
+      background: #ffffff;
+      border: 1.5px solid #333946;
+      border-radius: 5px;
+      padding: 4px 5px;
+      cursor: pointer;
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      justify-content: space-between;
+      min-height: 84px;
+      transition: transform 0.1s ease, border-color 0.1s ease, box-shadow 0.1s ease;
+      overflow: hidden;
+      min-width: 0;
+    }
+    .tile-btn:hover, .tile-btn:focus {
+      transform: translateY(-1px);
+      border-color: #38bdf8;
+      box-shadow: 0 0 0 3px #38bdf8;
+      z-index: 3;
+    }
+    .tile-btn.active {
+      border-color: #e11d48;
+      box-shadow: 0 0 0 2px rgba(225, 29, 72, 0.45);
+    }
+    .tile-num {
+      position: absolute;
+      top: 2px;
+      left: 2px;
+      background: rgba(15, 23, 42, 0.88);
+      color: #fff;
+      font-size: 9.5px;
+      font-weight: 800;
+      padding: 0 4px;
+      border-radius: 2px;
+      line-height: 1.3;
+      z-index: 2;
+    }
+    .tile-cat-tag {
+      position: absolute;
+      top: 2px;
+      right: 2px;
+      background: rgba(30, 41, 59, 0.85);
+      color: #e2e8f0;
+      font-size: 8.5px;
+      font-weight: 700;
+      padding: 0 4px;
+      border-radius: 2px;
+      line-height: 1.3;
+      max-width: 44px;
+      white-space: nowrap;
+      overflow: hidden;
+      text-overflow: ellipsis;
+      z-index: 2;
+    }
+    .tile-img {
+      width: 100%;
+      height: 52px;
+      object-fit: contain;
+      display: block;
+      background: #ffffff;
+      margin-top: 10px;
+    }
+    .tile-auto-logo {
+      width: 100%;
+      height: 52px;
+      border-radius: 4px;
+      color: #ffffff;
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      justify-content: center;
+      text-align: center;
+      padding: 2px 3px;
+      font-weight: 800;
+      line-height: 1;
+      margin-top: 10px;
+    }
+    .auto-code { font-size: 15px; letter-spacing: 0.3px; }
+    .auto-sub { display: none; }
+    .tile-name {
+      width: 100%;
+      font-size: 11px;
+      font-weight: 700;
+      color: #111827;
+      text-align: center;
+      line-height: 1.15;
+      overflow-wrap: anywhere;
+      display: -webkit-box;
+      -webkit-line-clamp: 2;
+      -webkit-box-orient: vertical;
+      overflow: hidden;
+      margin-top: 2px;
+    }
+
+    @media (max-width: 960px) {
+      .main-wrap {
+        grid-template-columns: minmax(0, 1fr);
+        gap: 8px;
+        margin: 6px auto;
+        padding: 0 6px 12px;
+      }
+      .logo-grid {
+        grid-template-columns: repeat(auto-fill, minmax(100px, 1fr));
+        max-height: none;
+        overflow-y: visible;
+        gap: 5px;
+      }
+      .video-frame.mini-pip-active {
+        width: 210px !important;
+        height: 118px !important;
+      }
+    }
+    @media (max-width: 480px) {
+      body { font-size: 15px; }
+      .topnav { padding: 6px 8px; }
+      .brand { font-size: 16px; }
+      .nav-links a { padding: 3px 6px; font-size: 13px; }
+      .player-header { padding: 5px 8px; }
+      .cur-ch-text { font-size: 14px; }
+      .ch-nav-btn { padding: 4px 7px; font-size: 12px; }
+      .overlay-ctrl-btn { padding: 3.5px 6px; font-size: 11.5px; }
+      .channels-card { padding: 5px; }
+      .logo-grid {
+        grid-template-columns: repeat(auto-fill, minmax(94px, 1fr));
+        gap: 5px;
+      }
+      .tile-btn { padding: 3px 4px; min-height: 74px; }
+      .tile-img, .tile-auto-logo { height: 44px; margin-top: 9px; }
+      .tile-name { font-size: 10.5px; }
+      .auto-code { font-size: 13.5px; }
+      .video-frame.mini-pip-active {
+        width: 176px !important;
+        height: 100px !important;
+      }
+      .ticker-track { font-size: 13px; }
+    }
+  </style>
+</head>
+<body>
+
+  <header class="topnav">
+    <div class="brand-nav">
+      <div class="brand">
+        <span class="brand-badge">TV</span>
+        <span>RCC</span>
+      </div>
+      <nav class="nav-links" id="topNavLinks" aria-label="Category Navigation">
+        <a href="#all" data-cat="All" class="active" tabindex="0">All TV</a>
+        <a href="#bangla" data-cat="Bangla" tabindex="0">Bangla</a>
+        <a href="#news" data-cat="News" tabindex="0">News</a>
+        <a href="#islamic" data-cat="Islamic" tabindex="0">Islamic</a>
+        <a href="#english" data-cat="English" tabindex="0">English</a>
+        <a href="#entertainment" data-cat="Entertainment" tabindex="0">Entertainment</a>
+        <a href="#news" data-cat="RCC" tabindex="0">RCC</a>
+      </nav>
+    </div>
+  </header>
+
+  <main class="main-wrap">
+    <section class="player-card" id="playerCard">
+      <div class="player-header">
+        <div class="watching-info">
+          <span class="live-tag">LIVE</span>
+          <span class="ch-num-badge" id="curChNum">01</span>
+          <span class="top-logo-wrap" id="topLogoWrap"></span>
+          <span class="cur-ch-text" id="nowPlaying"></span>
+        </div>
+        <div class="remote-controls">
+          <button type="button" class="ch-nav-btn" id="prevChBtn" title="আগের চ্যানেল" tabindex="0">CH -</button>
+          <button type="button" class="ch-nav-btn" id="nextChBtn" title="পরের চ্যানেল" tabindex="0">CH +</button>
+        </div>
+      </div>
+
+      <div class="pip-placeholder" id="pipPlaceholder">
+        <span>পিকচার-ইন-পিকচার উইন্ডো চালু আছে</span>
+        <button type="button" class="ch-nav-btn" id="restorePipBtn" tabindex="0">মূল স্ক্রিনে ফিরিয়ে আনুন</button>
+      </div>
+
+      <div class="video-frame" id="videoFrame" tabindex="0" role="region" aria-label="TV Player">
+        <div class="tv-osd" id="tvOsd">01 - Channel</div>
+        <video id="video" autoplay playsinline webkit-playsinline preload="auto" tabindex="-1"></video>
+        <iframe
+          id="embedFrame"
+          class="embed-frame"
+          tabindex="-1"
+          referrerpolicy="strict-origin-when-cross-origin"
+          allow="accelerometer; autoplay; clipboard-write; encrypted-media; gyroscope; picture-in-picture; web-share; fullscreen"
+          allowfullscreen>
+        </iframe>
+
+        <div class="ticker-overlay" id="tickerOverlay">
+          <div class="ticker-track" id="tickerTrack"></div>
+        </div>
+
+        <div class="player-bottom-controls" id="bottomControls">
+          <button type="button" class="overlay-ctrl-btn" id="muteBtn" title="সাউন্ড মিউট / আনমিউট" tabindex="0">🔊</button>
+          <button type="button" class="overlay-ctrl-btn" id="playPauseBtn" title="প্লে / পজ" tabindex="0">⏸</button>
+          <button type="button" class="overlay-ctrl-btn" id="pipBtn" title="পিকচার টু পিকচার" tabindex="0">PiP</button>
+          <button type="button" class="overlay-ctrl-btn" id="fsBtn" title="বড় স্ক্রিন" tabindex="0">⛶</button>
+        </div>
+      </div>
+    </section>
+
+    <aside class="channels-card">
+      <div class="cat-header-row">
+        <div class="cat-tabs" id="catTabs"></div>
+        <span class="cat-count-label" id="catCountLabel"></span>
+      </div>
+      <div class="logo-grid" id="logoGrid" role="list"></div>
+    </aside>
+  </main>
+
+  <script>
+    // এখানে আপনার Google Apps Script Web App URL (https://script.google.com/macros/s/.../exec) বসান:
+    const GAS_WEB_APP_URL = "https://script.google.com/macros/s/AKfycbyKjWZd9Vdeky_48EZIVlEAiV93qjZNYrv3xhHXotlOqozcB6FOCTnTBw8hJae650C85g/exec";
+
+    // .m3u TV Link URL দিন (একটি লিংক বা একাধিক লিংক অ্যারে আকারে দিতে পারেন, যেমন: ["url1.m3u", "url2.m3u"] অথবা "url1.m3u"):
+    const DEFAULT_M3U_URL = "";
+
+    // ১) সব চ্যানেলে চালানোর সাধারণ লিখা (না চালাতে চাইলে "" খালি রাখুন):
+    const DEFAULT_TICKER_TEXT = "";
+
+    // ২) শুধু একটি নির্দিষ্ট চ্যানেল নম্বরে চালানোর লিখা (যেমন channel: 2, text: "আপনার লিখা"):
+    const SINGLE_CHANNEL_TICKER = {
+      channel: 10,
+      text: "রিয়াদ কম্পিউটার ও মোবাইল সার্ভিসিং, এখানে কম্পিউটার ও মোবাইল সার্ভিস করা হয়। মোবাইল নং- 01718167671 রহনপুর তুল্লাপট্টি বাজার রহনপুর। "
+    };
+
+    // ৩) একাধিক আলাদা চ্যানেল নম্বরের জন্য আলাদা লিখা চালাতে চাইলে নিচে যোগ করুন:
+    const CHANNEL_TICKER_RULES = [
+      // { channel: 1, text: "" }
+    ];
+
+    const BASE_CATEGORIES = ["All", "Bangla", "News", "Islamic", "English", "Entertainment"];
+    const AUTO_BRAND_MAP = {
+      "al jazeera": { code: "AJE", bg: "#d97706", sub: "NEWS" },
+      "nhk": { code: "NHK", bg: "#1d4ed8", sub: "WORLD" },
+      "dw": { code: "DW", bg: "#0284c7", sub: "TV" },
+      "cgtn": { code: "CGTN", bg: "#b91c1c", sub: "LIVE" },
+      "ndtv": { code: "NDTV", bg: "#dc2626", sub: "24x7" },
+      "wion": { code: "WION", bg: "#0f766e", sub: "NEWS" },
+      "matribhumi": { code: "MATRI", bg: "#15803d", sub: "BANGLA" },
+      "jamuna": { code: "JAMUNA", bg: "#b91c1c", sub: "LIVE" },
+      "mux": { code: "MUX", bg: "#4f46e5", sub: "HD" },
+      "sintel": { code: "HD", bg: "#7e22ce", sub: "STREAM" }
+    };
+    const PALETTE = ["#1e3a8a", "#991b1b", "#065f46", "#92400e", "#5b21b6", "#075985", "#9d174d", "#115e59"];
+
+    let CHANNELS = [
+      {
+        id: "TV",
+        name: "",
+        category: "",
+        logo: "",
+        url: ""
+      },
+    ];
+
+    let listSequenceCounter = 0;
+
+    function isM3uPlaylistUrl(rawUrl) {
+      const u = (rawUrl || "").trim();
+      if (!u) return false;
+      try {
+        const parsed = new URL(u);
+        return /\.m3u(\?|$)/i.test(parsed.pathname) && !/\.m3u8(\?|$)/i.test(parsed.pathname);
+      } catch (_e) {
+        return /\.m3u(\?|$)/i.test(u) && !/\.m3u8(\?|$)/i.test(u);
+      }
+    }
+
+    function extractAttr(extinfLine, attrName) {
+      const re = new RegExp(`${attrName}\\s*=\\s*"([^"]*)"`, "i");
+      const m = extinfLine.match(re);
+      return m ? m[1].trim() : "";
+    }
+
+    function normalizeM3uCategory(rawGroup) {
+      const g = (rawGroup || "").trim();
+      if (!g) return "Bangla";
+      const first = g.split(";")[0].trim();
+      if (!first) return "Bangla";
+      const lower = first.toLowerCase();
+      if (lower.includes("news")) return "News";
+      if (lower.includes("islamic") || lower.includes("religious")) return "Islamic";
+      if (lower.includes("entertain") || lower.includes("movie") || lower.includes("music") || lower.includes("series")) {
+        return "Entertainment";
+      }
+      if (lower.includes("english")) return "English";
+      if (lower.includes("bangla") || lower.includes("general")) return "Bangla";
+      return first;
+    }
+
+    function parseM3uPlaylist(m3uText, listOrder = 1) {
+      const lines = (m3uText || "").split(/\r?\n/);
+      const parsedChannels = [];
+      let pendingInfo = null;
+
+      for (let i = 0; i < lines.length; i++) {
+        const line = lines[i].trim();
+        if (!line) continue;
+
+        if (line.startsWith("#EXTINF:")) {
+          const logo = extractAttr(line, "tvg-logo");
+          const groupTitle = extractAttr(line, "group-title");
+          const commaIdx = line.lastIndexOf(",");
+          const rawTitle = commaIdx >= 0 ? line.slice(commaIdx + 1).trim() : "";
+          pendingInfo = {
+            name: rawTitle || `Channel ${parsedChannels.length + 1}`,
+            category: normalizeM3uCategory(groupTitle),
+            logo
+          };
+          continue;
+        }
+
+        if (line.startsWith("#")) continue;
+
+        if (pendingInfo) {
+          parsedChannels.push({
+            id: `L${listOrder}-CH-${parsedChannels.length + 1}`,
+            name: pendingInfo.name,
+            category: pendingInfo.category,
+            logo: pendingInfo.logo,
+            url: line,
+            listOrder
+          });
+          pendingInfo = null;
+        }
+      }
+
+      return parsedChannels;
+    }
+
+    function normalizeSequentialList(rawList, listOrder) {
+      if (!Array.isArray(rawList)) return [];
+      return rawList
+        .filter(item => item && (String(item.url || "").trim() || String(item.name || "").trim()))
+        .map((item, idx) => ({
+          id: item.id || `L${listOrder}-CH-${idx + 1}`,
+          name: (item.name || `Channel ${idx + 1}`).trim(),
+          category: (item.category || "Bangla").trim(),
+          logo: (item.logo || "").trim(),
+          url: (item.url || "").trim(),
+          listOrder: typeof item.listOrder === "number" ? item.listOrder : listOrder
+        }));
+    }
+
+    function setSequentialChannels(newList, replaceExisting = true) {
+      const cleaned = normalizeSequentialList(newList, ++listSequenceCounter);
+      if (!cleaned.length && replaceExisting) {
+        CHANNELS = [];
+      } else if (replaceExisting) {
+        CHANNELS = cleaned;
+      } else {
+        CHANNELS = CHANNELS.concat(cleaned);
+      }
+      renderCategoryTabs();
+      renderGrid();
+    }
+
+    async function fetchSingleM3uList(m3uUrl, listOrder) {
+      const url = (m3uUrl || "").trim();
+      if (!url) return [];
+      try {
+        const res = await fetch(url, { method: "GET", mode: "cors", redirect: "follow" });
+        if (!res.ok) return [];
+        const text = await res.text();
+        return parseM3uPlaylist(text, listOrder);
+      } catch (_e) {
+        return [];
+      }
+    }
+
+    async function loadM3uPlaylist(m3uInput) {
+      const urls = Array.isArray(m3uInput)
+        ? m3uInput.map(u => String(u || "").trim()).filter(Boolean)
+        : [String(m3uInput || "").trim()].filter(Boolean);
+
+      if (!urls.length) return;
+
+      const combined = [];
+      for (let i = 0; i < urls.length; i++) {
+        const items = await fetchSingleM3uList(urls[i], ++listSequenceCounter);
+        if (items.length) {
+          combined.push(...items);
+        }
+      }
+
+      if (combined.length) {
+        CHANNELS = combined;
+        renderCategoryTabs();
+        renderGrid();
+        playChannelByIndex(0, true);
+      }
+    }
+
+    function getYouTubeEmbedUrl(rawUrl, autoplay = true) {
+      const u = (rawUrl || "").trim();
+      if (!u) return null;
+
+      let parsed = null;
+      try {
+        parsed = new URL(u);
+      } catch (_e) {
+        return null;
+      }
+
+      const host = parsed.hostname.replace(/^www\./, "").replace(/^m\./, "").toLowerCase();
+      const isYouTube = (
+        host === "youtube.com" ||
+        host === "youtu.be" ||
+        host === "youtube-nocookie.com"
+      );
+      if (!isYouTube) return null;
+
+      const listId = parsed.searchParams.get("list") || "";
+      let videoId = "";
+
+      if (host === "youtu.be") {
+        videoId = parsed.pathname.split("/").filter(Boolean)[0] || "";
+      } else if (parsed.pathname.indexOf("/embed/") === 0) {
+        const parts = parsed.pathname.split("/").filter(Boolean);
+        if (parts[1] && parts[1] !== "videoseries") videoId = parts[1];
+      } else if (parsed.pathname.indexOf("/shorts/") === 0 || parsed.pathname.indexOf("/live/") === 0) {
+        videoId = parsed.pathname.split("/").filter(Boolean)[1] || "";
+      } else {
+        videoId = parsed.searchParams.get("v") || "";
+      }
+
+      const isHttp = window.location.protocol === "http:" || window.location.protocol === "https:";
+      const embedHost = isHttp ? "https://www.youtube.com" : "https://www.youtube-nocookie.com";
+      const params = new URLSearchParams();
+      params.set("autoplay", autoplay ? "1" : "0");
+      params.set("playsinline", "1");
+      params.set("rel", "0");
+      if (isHttp) {
+        params.set("origin", window.location.origin);
+      }
+
+      if (listId && !videoId) {
+        params.set("list", listId);
+        return `${embedHost}/embed/videoseries?${params.toString()}`;
+      }
+
+      if (videoId) {
+        if (listId) params.set("list", listId);
+        return `${embedHost}/embed/${encodeURIComponent(videoId)}?${params.toString()}`;
+      }
+
+      return null;
+    }
+
+    function getFacebookEmbedUrl(rawUrl, autoplay = true) {
+      const u = (rawUrl || "").trim();
+      if (!u) return null;
+
+      let parsed = null;
+      try {
+        parsed = new URL(u);
+      } catch (_e) {
+        return null;
+      }
+
+      const host = parsed.hostname.replace(/^www\./, "").replace(/^m\./, "").replace(/^web\./, "").toLowerCase();
+      const isFacebook = (
+        host === "facebook.com" ||
+        host.endsWith(".facebook.com") ||
+        host === "fb.watch" ||
+        host === "fb.com"
+      );
+      if (!isFacebook) return null;
+
+      let targetHref = parsed.toString();
+      if (parsed.pathname.indexOf("/plugins/video.php") === 0) {
+        const innerHref = parsed.searchParams.get("href");
+        if (innerHref) {
+          try {
+            targetHref = decodeURIComponent(innerHref);
+          } catch (_e) {
+            targetHref = innerHref;
+          }
+        }
+      }
+
+      const params = new URLSearchParams();
+      params.set("href", targetHref);
+      params.set("show_text", "false");
+      params.set("autoplay", autoplay ? "true" : "false");
+      params.set("allowfullscreen", "true");
+
+      return `https://www.facebook.com/plugins/video.php?${params.toString()}`;
+    }
+
+    function getCategoryList() {
+      const list = [...BASE_CATEGORIES];
+      CHANNELS.forEach(ch => {
+        const cat = (ch.category || "").trim();
+        if (cat && !list.some(item => item.toLowerCase() === cat.toLowerCase())) {
+          list.push(cat);
+        }
+      });
+      return list;
+    }
+
+    function getOrderedChannelEntries() {
+      const indexed = CHANNELS.map((ch, idx) => ({ ch, idx }));
+      if (activeCategory === "All") {
+        return indexed;
+      }
+      return indexed.filter(
+        item => (item.ch.category || "").trim().toLowerCase() === activeCategory.toLowerCase()
+      );
+    }
+
+    function getAutoLogoMeta(name) {
+      const cleanName = (name || "TV").trim();
+      const lower = cleanName.toLowerCase();
+      for (const key of Object.keys(AUTO_BRAND_MAP)) {
+        if (lower.includes(key)) return AUTO_BRAND_MAP[key];
+      }
+      let hash = 0;
+      for (let i = 0; i < lower.length; i++) hash = (hash * 31 + lower.charCodeAt(i)) >>> 0;
+      const bg = PALETTE[hash % PALETTE.length];
+      const words = cleanName.replace(/[^a-zA-Z0-9\u0980-\u09FF\s]/g, " ").trim().split(/\s+/).filter(Boolean);
+      let code = "TV";
+      if (words.length >= 2) code = (words[0][0] + words[1][0]).toUpperCase();
+      else if (words.length === 1) code = words[0].slice(0, 4).toUpperCase();
+      return { code, bg, sub: "LIVE" };
+    }
+
+    const playerCard = document.getElementById("playerCard");
+    const pipPlaceholder = document.getElementById("pipPlaceholder");
+    const restorePipBtn = document.getElementById("restorePipBtn");
+    const videoFrame = document.getElementById("videoFrame");
+    const video = document.getElementById("video");
+    const embedFrame = document.getElementById("embedFrame");
+    const tickerOverlay = document.getElementById("tickerOverlay");
+    const tickerTrack = document.getElementById("tickerTrack");
+    const muteBtn = document.getElementById("muteBtn");
+    const playPauseBtn = document.getElementById("playPauseBtn");
+    const pipBtn = document.getElementById("pipBtn");
+    const fsBtn = document.getElementById("fsBtn");
+    const catTabs = document.getElementById("catTabs");
+    const catCountLabel = document.getElementById("catCountLabel");
+    const logoGrid = document.getElementById("logoGrid");
+    const nowPlaying = document.getElementById("nowPlaying");
+    const curChNum = document.getElementById("curChNum");
+    const topLogoWrap = document.getElementById("topLogoWrap");
+    const tvOsd = document.getElementById("tvOsd");
+    const prevChBtn = document.getElementById("prevChBtn");
+    const nextChBtn = document.getElementById("nextChBtn");
+    const topNavLinks = document.getElementById("topNavLinks");
+
+    let activeCategory = "All";
+    let currentIndex = 0;
+    let isEmbedMode = false;
+    let isYouTubeChannel = false;
+    let hls = null;
+    let switchSeq = 0;
+    let stallTimer = null;
+    let osdTimer = null;
+    let digitTimer = null;
+    let clickTimer = null;
+    let digitBuffer = "";
+    let errorRetries = 0;
+    let pseudoFullscreen = false;
+    let miniPipActive = false;
+    let docPipWindow = null;
+    let manualTickerOverride = null;
+
+    function resolveTickerTextForChannel(channelNumber) {
+      if (manualTickerOverride !== null) {
+        return String(manualTickerOverride || "").trim();
+      }
+
+      if (Array.isArray(CHANNEL_TICKER_RULES)) {
+        for (let i = 0; i < CHANNEL_TICKER_RULES.length; i++) {
+          const rule = CHANNEL_TICKER_RULES[i];
+          if (rule && Number(rule.channel) === Number(channelNumber)) {
+            const ruleText = String(rule.text || "").trim();
+            if (ruleText) return ruleText;
+          }
+        }
+      }
+
+      if (
+        SINGLE_CHANNEL_TICKER &&
+        Number(SINGLE_CHANNEL_TICKER.channel) > 0 &&
+        Number(SINGLE_CHANNEL_TICKER.channel) === Number(channelNumber)
+      ) {
+        const singleText = String(SINGLE_CHANNEL_TICKER.text || "").trim();
+        if (singleText) return singleText;
+      }
+
+      return String(DEFAULT_TICKER_TEXT || "").trim();
+    }
+
+    function applyTickerText(customText) {
+      if (customText !== undefined) {
+        manualTickerOverride = customText === null ? null : String(customText);
+      }
+      const chNum = currentIndex + 1;
+      const text = resolveTickerTextForChannel(chNum);
+      if (text) {
+        tickerTrack.textContent = text;
+        tickerOverlay.classList.add("active");
+      } else {
+        tickerTrack.textContent = "";
+        tickerOverlay.classList.remove("active");
+      }
+    }
+
+    function isAnyPipActive() {
+      return Boolean((docPipWindow && !docPipWindow.closed) || document.pictureInPictureElement || miniPipActive);
+    }
+
+    function syncPipButtonUI() {
+      const active = isAnyPipActive();
+      pipBtn.classList.toggle("pip-active", active);
+      videoFrame.classList.toggle("mini-pip-active", miniPipActive);
+      videoFrame.classList.toggle("in-doc-pip", Boolean(docPipWindow && !docPipWindow.closed));
+      pipPlaceholder.classList.toggle("show", Boolean(docPipWindow && !docPipWindow.closed));
+    }
+
+    function restoreFromDocPip() {
+      if (videoFrame.parentNode !== playerCard) {
+        playerCard.appendChild(videoFrame);
+      }
+      if (docPipWindow && !docPipWindow.closed) {
+        try { docPipWindow.close(); } catch (_e) {}
+      }
+      docPipWindow = null;
+      syncPipButtonUI();
+    }
+
+    async function togglePictureInPicture() {
+      if (isFullscreenActive()) {
+        exitFrameFullscreen();
+      }
+
+      if (docPipWindow && !docPipWindow.closed) {
+        restoreFromDocPip();
+        return;
+      }
+
+      if (document.pictureInPictureElement) {
+        try { await document.exitPictureInPicture(); } catch (_e) {}
+        miniPipActive = false;
+        syncPipButtonUI();
+        return;
+      }
+
+      if (miniPipActive) {
+        miniPipActive = false;
+        syncPipButtonUI();
+        return;
+      }
+
+      if (!isYouTubeChannel && "documentPictureInPicture" in window && window.documentPictureInPicture && typeof window.documentPictureInPicture.requestWindow === "function") {
+        try {
+          const pipWin = await window.documentPictureInPicture.requestWindow({
+            width: 420,
+            height: 236
+          });
+          docPipWindow = pipWin;
+
+          document.querySelectorAll("style, link[rel='stylesheet']").forEach((styleNode) => {
+            pipWin.document.head.appendChild(styleNode.cloneNode(true));
+          });
+          pipWin.document.body.style.margin = "0";
+          pipWin.document.body.style.background = "#000";
+          pipWin.document.body.style.overflow = "hidden";
+
+          pipWin.document.body.appendChild(videoFrame);
+          syncPipButtonUI();
+
+          pipWin.addEventListener("click", () => {
+            try {
+              pipWin.focus();
+              videoFrame.focus({ preventScroll: true });
+            } catch (_e) {}
+          }, true);
+
+          pipWin.document.addEventListener("keydown", handleRemoteKeyEvent, true);
+
+          pipWin.addEventListener("pagehide", () => {
+            if (videoFrame.parentNode !== playerCard) {
+              playerCard.appendChild(videoFrame);
+            }
+            docPipWindow = null;
+            syncPipButtonUI();
+          });
+
+          try {
+            pipWin.focus();
+            videoFrame.focus({ preventScroll: true });
+          } catch (_e) {}
+          showOsd("PiP ON - নম্বর চাপলে চ্যানেল বদলাবে");
+          return;
+        } catch (_e) {
+          docPipWindow = null;
+        }
+      }
+
+      if (!isEmbedMode && document.pictureInPictureEnabled && typeof video.requestPictureInPicture === "function") {
+        try {
+          await video.requestPictureInPicture();
+          syncPipButtonUI();
+          showOsd("PiP ON");
+          return;
+        } catch (_e) {}
+      }
+
+      miniPipActive = true;
+      syncPipButtonUI();
+      try { videoFrame.focus({ preventScroll: true }); } catch (_e) {}
+      showOsd("MINI PiP ON - নম্বর চাপলে চ্যানেল বদলাবে");
+    }
+
+    restorePipBtn.addEventListener("click", restoreFromDocPip);
+
+    video.addEventListener("enterpictureinpicture", () => {
+      syncPipButtonUI();
+    });
+
+    video.addEventListener("leavepictureinpicture", () => {
+      miniPipActive = false;
+      syncPipButtonUI();
+    });
+
+    pipBtn.addEventListener("click", (e) => {
+      e.preventDefault();
+      e.stopPropagation();
+      togglePictureInPicture();
+    });
+
+    function syncControlButtonsUI() {
+      const isMuted = Boolean(video.muted);
+      muteBtn.textContent = isMuted ? "🔇" : "🔊";
+      muteBtn.classList.toggle("muted", isMuted);
+      playPauseBtn.textContent = video.paused ? "▶" : "⏸";
+      syncPipButtonUI();
+    }
+
+    function toggleMuteSound() {
+      if (isEmbedMode) {
+        showOsd("এম্বেড প্লেয়ারের ভলিউম ব্যবহার করুন");
+        return;
+      }
+      video.muted = !video.muted;
+      if (!video.muted && video.volume === 0) {
+        video.volume = 1.0;
+      }
+      syncControlButtonsUI();
+      showOsd(video.muted ? "MUTED" : "UNMUTED");
+    }
+
+    function extractSheetRows(data) {
+      if (Array.isArray(data)) return data;
+      if (data && typeof data === "object") {
+        if (Array.isArray(data.channels)) return data.channels;
+        if (Array.isArray(data.data)) return data.data;
+        if (Array.isArray(data.items)) return data.items;
+        if (Array.isArray(data.rows)) return data.rows;
+      }
+      return [];
+    }
+
+    function pickField(obj, keys) {
+      if (!obj || typeof obj !== "object") return "";
+      for (let i = 0; i < keys.length; i++) {
+        const k = keys[i];
+        if (obj[k] !== undefined && obj[k] !== null && String(obj[k]).trim() !== "") {
+          return String(obj[k]).trim();
+        }
+      }
+      const lowerMap = {};
+      Object.keys(obj).forEach((key) => {
+        lowerMap[String(key).toLowerCase().trim()] = obj[key];
+      });
+      for (let i = 0; i < keys.length; i++) {
+        const lk = keys[i].toLowerCase().trim();
+        if (lowerMap[lk] !== undefined && lowerMap[lk] !== null && String(lowerMap[lk]).trim() !== "") {
+          return String(lowerMap[lk]).trim();
+        }
+      }
+      return "";
+    }
+
+    async function loadChannelsFromSheet() {
+      const url = (GAS_WEB_APP_URL || "").trim();
+      if (!url || url.indexOf("https://script.google.com/macros/s/") !== 0) return;
+      try {
+        const res = await fetch(url + "?action=getChannels&_t=" + Date.now(), {
+          method: "GET",
+          mode: "cors",
+          redirect: "follow"
+        });
+        const text = await res.text();
+        let data = null;
+        try {
+          data = JSON.parse(text);
+        } catch (_parseErr) {
+          return;
+        }
+
+        const rawRows = extractSheetRows(data);
+        if (Array.isArray(rawRows) && rawRows.length) {
+          const orderedList = [];
+          let currentSeq = ++listSequenceCounter;
+
+          for (let i = 0; i < rawRows.length; i++) {
+            const item = rawRows[i];
+            if (!item) continue;
+
+            if (typeof item === "string") {
+              const sUrl = item.trim();
+              if (!sUrl) continue;
+              orderedList.push({
+                id: `L${currentSeq}-CH-${orderedList.length + 1}`,
+                name: `Channel ${orderedList.length + 1}`,
+                category: "Bangla",
+                logo: "",
+                url: sUrl,
+                listOrder: currentSeq
+              });
+              continue;
+            }
+
+            const itemUrl = pickField(item, ["url", "link", "stream", "stream_url", "video_url", "youtube", "yt_url", "m3u"]);
+            const itemName = pickField(item, ["name", "title", "channel", "channel_name", "label"]);
+            const itemCat = pickField(item, ["category", "group", "group_title", "cat", "type"]) || "Bangla";
+            const itemLogo = pickField(item, ["logo", "tvg_logo", "tvg-logo", "icon", "image", "img"]);
+            const itemId = pickField(item, ["id", "ch_id", "code"]);
+
+            if (!itemUrl && !itemName) continue;
+
+            if (isM3uPlaylistUrl(itemUrl)) {
+              const playlistOrder = ++listSequenceCounter;
+              currentSeq = playlistOrder;
+              const parsed = await fetchSingleM3uList(itemUrl, playlistOrder);
+              if (parsed.length) {
+                parsed.forEach(p => orderedList.push(p));
+              }
+            } else {
+              orderedList.push({
+                id: itemId || `L${currentSeq}-CH-${orderedList.length + 1}`,
+                name: itemName || `Channel ${orderedList.length + 1}`,
+                category: itemCat,
+                logo: itemLogo,
+                url: itemUrl,
+                listOrder: currentSeq
+              });
+            }
+          }
+
+          if (orderedList.length) {
+            CHANNELS = orderedList;
+            renderCategoryTabs();
+            renderGrid();
+            playChannelByIndex(0, true);
+          }
+        }
+      } catch (_e) {}
+    }
+
+    video.addEventListener("volumechange", syncControlButtonsUI);
+    video.addEventListener("play", syncControlButtonsUI);
+    video.addEventListener("pause", syncControlButtonsUI);
+
+    function togglePlayPause() {
+      if (isEmbedMode) return;
+      if (video.paused) {
+        video.muted = false;
+        if (video.volume === 0) video.volume = 1.0;
+        video.play().catch(() => {});
+        showOsd("PLAY");
+      } else {
+        video.pause();
+        showOsd("PAUSE");
+      }
+      syncControlButtonsUI();
+    }
+
+    function getNativeFullscreenElement() {
+      return (
+        document.fullscreenElement ||
+        document.webkitFullscreenElement ||
+        document.mozFullScreenElement ||
+        document.msFullscreenElement ||
+        null
+      );
+    }
+
+    function isFullscreenActive() {
+      return Boolean(getNativeFullscreenElement() || pseudoFullscreen);
+    }
+
+    function applyPseudoFullscreen(enable) {
+      pseudoFullscreen = Boolean(enable);
+      videoFrame.classList.toggle("tv-pseudo-fs", pseudoFullscreen);
+      document.documentElement.style.overflow = pseudoFullscreen ? "hidden" : "";
+      document.body.style.overflow = pseudoFullscreen ? "hidden" : "";
+      onFullscreenChange();
+    }
+
+    function enterFrameFullscreen() {
+      if (isFullscreenActive()) return;
+      if (docPipWindow && !docPipWindow.closed) {
+        restoreFromDocPip();
+      }
+      if (miniPipActive) {
+        miniPipActive = false;
+        syncPipButtonUI();
+      }
+      const req =
+        videoFrame.requestFullscreen ||
+        videoFrame.webkitRequestFullscreen ||
+        videoFrame.mozRequestFullScreen ||
+        videoFrame.msRequestFullscreen;
+
+      if (req) {
+        try {
+          const promise = req.call(videoFrame);
+          if (promise && typeof promise.catch === "function") {
+            promise.catch(() => applyPseudoFullscreen(true));
+          }
+          setTimeout(() => {
+            if (!getNativeFullscreenElement() && !pseudoFullscreen) {
+              applyPseudoFullscreen(true);
+            }
+          }, 220);
+          return;
+        } catch (_e) {}
+      }
+      applyPseudoFullscreen(true);
+    }
+
+    function exitFrameFullscreen() {
+      if (!isFullscreenActive()) return;
+      if (pseudoFullscreen) {
+        applyPseudoFullscreen(false);
+      }
+      const exitFn =
+        document.exitFullscreen ||
+        document.webkitExitFullscreen ||
+        document.mozCancelFullScreen ||
+        document.msExitFullscreen;
+      if (exitFn && getNativeFullscreenElement()) {
+        try {
+          const promise = exitFn.call(document);
+          if (promise && typeof promise.catch === "function") {
+            promise.catch(() => {});
+          }
+        } catch (_e) {}
+      }
+      onFullscreenChange();
+    }
+
+    function toggleFrameFullscreen() {
+      if (isFullscreenActive()) exitFrameFullscreen();
+      else enterFrameFullscreen();
+    }
+
+    videoFrame.addEventListener("click", (e) => {
+      if (e.target && e.target.closest && e.target.closest("#bottomControls")) {
+        return;
+      }
+      e.preventDefault();
+      e.stopPropagation();
+
+      try {
+        if (docPipWindow && !docPipWindow.closed) {
+          docPipWindow.focus();
+        }
+        videoFrame.focus({ preventScroll: true });
+      } catch (_e) {}
+
+      if (docPipWindow && !docPipWindow.closed) {
+        showOsd("নম্বর চাপুন (CH 01-" + String(CHANNELS.length).padStart(2, "0") + ")");
+        return;
+      }
+
+      if (clickTimer) clearTimeout(clickTimer);
+      clickTimer = setTimeout(() => {
+        clickTimer = null;
+        togglePlayPause();
+      }, 220);
+    });
+
+    video.addEventListener("dblclick", (e) => {
+      e.preventDefault();
+      e.stopPropagation();
+      if (clickTimer) {
+        clearTimeout(clickTimer);
+        clickTimer = null;
+      }
+      if (docPipWindow && !docPipWindow.closed) {
+        restoreFromDocPip();
+        return;
+      }
+      toggleFrameFullscreen();
+    });
+
+    function onFullscreenChange() {
+      const active = isFullscreenActive();
+      document.body.classList.toggle("is-tv-fullscreen", active);
+      fsBtn.textContent = active ? "🗗" : "⛶";
+      if (!active) {
+        if (window.location.hash === "#tvfs") {
+          history.replaceState(null, "", window.location.pathname + window.location.search);
+        }
+      } else {
+        if (window.location.hash !== "#tvfs") {
+          try { history.pushState({ tvFullscreen: true }, "", "#tvfs"); } catch (_e) {}
+        }
+        try {
+          videoFrame.focus({ preventScroll: true });
+        } catch (_e) {}
+      }
+    }
+
+    document.addEventListener("fullscreenchange", onFullscreenChange);
+    document.addEventListener("webkitfullscreenchange", onFullscreenChange);
+    document.addEventListener("mozfullscreenchange", onFullscreenChange);
+    document.addEventListener("MSFullscreenChange", onFullscreenChange);
+
+    window.addEventListener("popstate", () => {
+      if (isFullscreenActive()) exitFrameFullscreen();
+    });
+
+    muteBtn.addEventListener("click", (e) => {
+      e.stopPropagation();
+      toggleMuteSound();
+    });
+
+    playPauseBtn.addEventListener("click", (e) => {
+      e.stopPropagation();
+      togglePlayPause();
+    });
+
+    fsBtn.addEventListener("click", (e) => {
+      e.stopPropagation();
+      toggleFrameFullscreen();
+    });
+
+    logoGrid.addEventListener("wheel", (e) => {
+      if (logoGrid.scrollHeight > logoGrid.clientHeight) {
+        logoGrid.scrollTop += e.deltaY;
+        e.preventDefault();
+      }
+    }, { passive: false });
+
+    function getGridColumnsCount() {
+      const style = window.getComputedStyle(logoGrid);
+      const cols = style.gridTemplateColumns ? style.gridTemplateColumns.split(" ").filter(Boolean).length : 1;
+      return Math.max(1, cols);
+    }
+
+    function stepGridFocus(delta) {
+      const tiles = Array.from(logoGrid.querySelectorAll(".tile-btn"));
+      if (!tiles.length) return;
+      const activeIdx = tiles.indexOf(document.activeElement);
+      let nextIdx = 0;
+      if (activeIdx >= 0) {
+        nextIdx = (activeIdx + delta + tiles.length) % tiles.length;
+      } else {
+        const currentTileIdx = tiles.findIndex(t => Number(t.dataset.globalIndex) === currentIndex);
+        nextIdx = currentTileIdx >= 0 ? currentTileIdx : 0;
+      }
+      const targetTile = tiles[nextIdx];
+      if (targetTile) {
+        targetTile.focus({ preventScroll: false });
+        targetTile.scrollIntoView({ block: "nearest", behavior: "smooth" });
+      }
+    }
+
+    function showOsd(text) {
+      tvOsd.textContent = text;
+      tvOsd.classList.add("show");
+      if (osdTimer) clearTimeout(osdTimer);
+      osdTimer = setTimeout(() => tvOsd.classList.remove("show"), 2200);
+    }
+
+    function createAutoBadge(channel) {
+      const meta = getAutoLogoMeta(channel.name);
+      const badge = document.createElement("span");
+      badge.className = "top-auto-logo";
+      badge.textContent = meta.code;
+      badge.style.background = meta.bg;
+      return badge;
+    }
+
+    function updateTopLogo(channel) {
+      topLogoWrap.innerHTML = "";
+      const cleanLogo = (channel.logo || "").trim();
+      const fallbackBadge = createAutoBadge(channel);
+      if (!cleanLogo) {
+        topLogoWrap.appendChild(fallbackBadge);
+        return;
+      }
+      const img = document.createElement("img");
+      img.className = "top-logo-img";
+      img.alt = channel.name;
+      img.referrerPolicy = "no-referrer";
+      img.src = cleanLogo;
+      img.onerror = () => {
+        topLogoWrap.innerHTML = "";
+        topLogoWrap.appendChild(fallbackBadge);
+      };
+      topLogoWrap.appendChild(img);
+    }
+
+    function clearTimers() {
+      if (stallTimer) { clearTimeout(stallTimer); stallTimer = null; }
+    }
+
+    function cleanupPlayer() {
+      clearTimers();
+      errorRetries = 0;
+      if (hls) {
+        try { hls.stopLoad(); hls.detachMedia(); hls.destroy(); } catch (_e) {}
+        hls = null;
+      }
+      video.pause();
+      video.removeAttribute("src");
+      video.load();
+      embedFrame.removeAttribute("src");
+      embedFrame.style.display = "none";
+      video.style.display = "block";
+    }
+
+    function startPlayback(seq, fromUserAction) {
+      if (seq !== switchSeq) return;
+      video.muted = false;
+      if (video.volume === 0) video.volume = 1.0;
+      syncControlButtonsUI();
+      video.play().catch(() => {
+        if (seq !== switchSeq) return;
+        if (!fromUserAction) {
+          video.muted = true;
+          syncControlButtonsUI();
+          video.play().catch(() => {});
+        }
+      });
+    }
+
+    function armStallGuard(seq, instance) {
+      clearTimers();
+      stallTimer = setInterval(() => {
+        if (seq !== switchSeq || isEmbedMode) return;
+        if (!video.paused && video.readyState < 3) {
+          try {
+            if (instance) instance.startLoad();
+          } catch (_e) {}
+        } else if (video.paused && video.readyState >= 2) {
+          video.play().catch(() => {});
+        }
+      }, 4500);
+    }
+
+    video.addEventListener("waiting", () => {
+      if (!isEmbedMode && hls) {
+        try { hls.startLoad(); } catch (_e) {}
+      }
+    });
+
+    function highlightActiveTile() {
+      const tiles = logoGrid.querySelectorAll(".tile-btn");
+      tiles.forEach(tile => {
+        const idx = Number(tile.dataset.globalIndex);
+        const isActive = idx === currentIndex;
+        tile.classList.toggle("active", isActive);
+        if (isActive && !isFullscreenActive() && !docPipWindow && window.innerWidth > 960) {
+          tile.scrollIntoView({ block: "nearest", behavior: "smooth" });
+        }
+      });
+    }
+
+    async function playChannelByIndex(index, isInitialAutoplay = false) {
+      if (!CHANNELS.length) return;
+      const total = CHANNELS.length;
+      currentIndex = ((index % total) + total) % total;
+
+      const channel = CHANNELS[currentIndex];
+      const seq = ++switchSeq;
+      let streamUrl = (channel.url || "").trim();
+      const fromUserAction = !isInitialAutoplay;
+      const chNumStr = String(currentIndex + 1).padStart(2, "0");
+
+      curChNum.textContent = chNumStr;
+      nowPlaying.textContent = channel.name || "TV Channel";
+      updateTopLogo(channel);
+      applyTickerText();
+      showOsd(`${chNumStr} - ${channel.name || "TV Channel"}`);
+      highlightActiveTile();
+
+      cleanupPlayer();
+      if (!streamUrl) {
+        isEmbedMode = false;
+        isYouTubeChannel = false;
+        return;
+      }
+
+      if (isM3uPlaylistUrl(streamUrl)) {
+        try {
+          const parsedList = await fetchSingleM3uList(streamUrl, channel.listOrder || ++listSequenceCounter);
+          if (seq !== switchSeq) return;
+          if (parsedList.length && parsedList[0].url) {
+            streamUrl = parsedList[0].url;
+            const before = CHANNELS.slice(0, currentIndex + 1);
+            const after = CHANNELS.slice(currentIndex + 1);
+            CHANNELS = before.concat(parsedList.slice(1)).concat(after);
+            renderCategoryTabs();
+            renderGrid();
+          }
+        } catch (_e) {}
+      }
+
+      const ytEmbedUrl = getYouTubeEmbedUrl(streamUrl, true);
+      const fbEmbedUrl = ytEmbedUrl ? null : getFacebookEmbedUrl(streamUrl, true);
+      const embedUrl = ytEmbedUrl || fbEmbedUrl;
+
+      if (embedUrl) {
+        isEmbedMode = true;
+        isYouTubeChannel = Boolean(ytEmbedUrl);
+        if (isYouTubeChannel && docPipWindow && !docPipWindow.closed) {
+          restoreFromDocPip();
+          miniPipActive = true;
+          syncPipButtonUI();
+        }
+        video.style.display = "none";
+        embedFrame.style.display = "block";
+        embedFrame.src = embedUrl;
+        syncControlButtonsUI();
+        return;
+      }
+
+      isEmbedMode = false;
+      isYouTubeChannel = false;
+      video.style.display = "block";
+      embedFrame.style.display = "none";
+
+      video.muted = false;
+      if (video.volume === 0) video.volume = 1.0;
+      syncControlButtonsUI();
+
+      if (Hls.isSupported()) {
+        const instance = new Hls({
+          enableWorker: true,
+          lowLatencyMode: false,
+          maxBufferLength: 18,
+          maxMaxBufferLength: 35,
+          maxBufferSize: 40 * 1000 * 1000,
+          backBufferLength: 15,
+          fragLoadingTimeOut: 12000,
+          manifestLoadingTimeOut: 10000,
+          levelLoadingTimeOut: 10000,
+          abrEwmaDefaultEstimate: 1000000,
+          abrBandWidthFactor: 0.85,
+          abrBandWidthUpFactor: 0.65
+        });
+        hls = instance;
+        armStallGuard(seq, instance);
+
+        instance.on(Hls.Events.MANIFEST_PARSED, () => {
+          if (seq !== switchSeq) return;
+          startPlayback(seq, fromUserAction);
+        });
+
+        instance.on(Hls.Events.ERROR, (_event, data) => {
+          if (seq !== switchSeq || !data.fatal) return;
+          errorRetries += 1;
+          if (errorRetries <= 4) {
+            if (data.type === Hls.ErrorTypes.NETWORK_ERROR) { instance.startLoad(); return; }
+            if (data.type === Hls.ErrorTypes.MEDIA_ERROR) { instance.recoverMediaError(); return; }
+          }
+          clearTimers();
+        });
+
+        instance.loadSource(streamUrl);
+        instance.attachMedia(video);
+      } else if (video.canPlayType("application/vnd.apple.mpegurl")) {
+        video.src = streamUrl;
+        video.addEventListener("loadedmetadata", function onMeta() {
+          video.removeEventListener("loadedmetadata", onMeta);
+          if (seq !== switchSeq) return;
+          startPlayback(seq, fromUserAction);
+        });
+      }
+    }
+
+    function nextChannel() { playChannelByIndex(currentIndex + 1, false); }
+    function prevChannel() { playChannelByIndex(currentIndex - 1, false); }
+
+    function createAutoLogoElement(channel) {
+      const meta = getAutoLogoMeta(channel.name);
+      const box = document.createElement("div");
+      box.className = "tile-auto-logo";
+      box.style.background = meta.bg;
+
+      const codeEl = document.createElement("span");
+      codeEl.className = "auto-code";
+      codeEl.textContent = meta.code;
+
+      const subEl = document.createElement("span");
+      subEl.className = "auto-sub";
+      subEl.textContent = meta.sub;
+
+      box.appendChild(codeEl);
+      box.appendChild(subEl);
+      return box;
+    }
+
+    function createTileLogo(channel) {
+      const cleanLogo = (channel.logo || "").trim();
+      const autoEl = createAutoLogoElement(channel);
+      if (!cleanLogo) return autoEl;
+
+      const img = document.createElement("img");
+      img.className = "tile-img";
+      img.alt = channel.name;
+      img.loading = "lazy";
+      img.referrerPolicy = "no-referrer";
+      img.src = cleanLogo;
+      img.onerror = () => {
+        if (img.parentNode) img.parentNode.replaceChild(autoEl, img);
+      };
+      return img;
+    }
+
+    function setActiveCategory(cat) {
+      activeCategory = cat;
+      topNavLinks.querySelectorAll("a").forEach(a => {
+        a.classList.toggle("active", a.dataset.cat.toLowerCase() === cat.toLowerCase());
+      });
+      renderCategoryTabs();
+      renderGrid();
+    }
+
+    function renderCategoryTabs() {
+      catTabs.innerHTML = "";
+      const cats = getCategoryList();
+      cats.forEach(cat => {
+        const btn = document.createElement("button");
+        btn.type = "button";
+        btn.tabIndex = 0;
+        const isActive = cat.toLowerCase() === activeCategory.toLowerCase();
+        btn.className = "cat-btn" + (isActive ? " active" : "");
+        btn.textContent = cat;
+        btn.addEventListener("click", () => setActiveCategory(cat));
+        catTabs.appendChild(btn);
+      });
+    }
+
+    function renderGrid() {
+      logoGrid.innerHTML = "";
+      const listToShow = getOrderedChannelEntries();
+      catCountLabel.textContent = `${activeCategory}: ${listToShow.length}`;
+
+      if (!listToShow.length) {
+        const emptyBox = document.createElement("div");
+        emptyBox.className = "empty-cat-msg";
+        emptyBox.textContent = `"${activeCategory}" ক্যাটাগরিতে কোনো চ্যানেল নেই।`;
+        logoGrid.appendChild(emptyBox);
+        return;
+      }
+
+      listToShow.forEach(({ ch, idx }) => {
+        const tile = document.createElement("button");
+        tile.type = "button";
+        tile.tabIndex = 0;
+        tile.className = "tile-btn" + (idx === currentIndex ? " active" : "");
+        tile.dataset.globalIndex = String(idx);
+
+        const numTag = document.createElement("span");
+        numTag.className = "tile-num";
+        numTag.textContent = String(idx + 1).padStart(2, "0");
+
+        const catTag = document.createElement("span");
+        catTag.className = "tile-cat-tag";
+        catTag.textContent = ch.category || "TV";
+
+        const logoEl = createTileLogo(ch);
+        const label = document.createElement("span");
+        label.className = "tile-name";
+        label.textContent = ch.name;
+
+        tile.appendChild(numTag);
+        tile.appendChild(catTag);
+        tile.appendChild(logoEl);
+        tile.appendChild(label);
+        tile.addEventListener("click", () => playChannelByIndex(idx, false));
+        logoGrid.appendChild(tile);
+      });
+    }
+
+    function isChannelUpKey(key, code) {
+      const k = String(key || "").toLowerCase();
+      return (
+        k === "pageup" ||
+        k === "channelup" ||
+        k === "mediatracknext" ||
+        k === "tracknext" ||
+        k === "next" ||
+        code === 33 ||
+        code === 166 ||
+        code === 176 ||
+        code === 427 ||
+        code === 222 ||
+        code === 19
+      );
+    }
+
+    function isChannelDownKey(key, code) {
+      const k = String(key || "").toLowerCase();
+      return (
+        k === "pagedown" ||
+        k === "channeldown" ||
+        k === "mediatrackprevious" ||
+        k === "trackprevious" ||
+        k === "prev" ||
+        k === "previous" ||
+        code === 34 ||
+        code === 167 ||
+        code === 177 ||
+        code === 428 ||
+        code === 223 ||
+        code === 21
+      );
+    }
+
+    function extractDigitFromKey(key, code) {
+      if (/^[0-9]$/.test(key)) return key;
+      if (code >= 48 && code <= 57) return String(code - 48);
+      if (code >= 96 && code <= 105) return String(code - 96);
+      return "";
+    }
+
+    function handleRemoteKeyEvent(e) {
+      const code = e.keyCode || e.which || 0;
+      const key = e.key || "";
+      const inFs = isFullscreenActive();
+      const inDocPip = Boolean(docPipWindow && !docPipWindow.closed);
+      const activeEl = e.target || document.activeElement;
+      const activeTag = activeEl ? activeEl.tagName : "";
+      const inGrid = Boolean(activeEl && activeEl.closest && activeEl.closest("#logoGrid"));
+      const cols = getGridColumnsCount();
+
+      if (
+        key === "Escape" ||
+        key === "Backspace" ||
+        key === "BrowserBack" ||
+        key === "GoBack" ||
+        code === 4 ||
+        code === 27 ||
+        code === 461 ||
+        code === 10009
+      ) {
+        if (inFs) {
+          e.preventDefault();
+          e.stopPropagation();
+          exitFrameFullscreen();
+          return;
+        }
+        if (inDocPip) {
+          e.preventDefault();
+          e.stopPropagation();
+          restoreFromDocPip();
+          return;
+        }
+        if (miniPipActive) {
+          e.preventDefault();
+          e.stopPropagation();
+          miniPipActive = false;
+          syncPipButtonUI();
+          return;
+        }
+      }
+
+      if (isChannelUpKey(key, code)) {
+        e.preventDefault();
+        e.stopPropagation();
+        nextChannel();
+        return;
+      }
+
+      if (isChannelDownKey(key, code)) {
+        e.preventDefault();
+        e.stopPropagation();
+        prevChannel();
+        return;
+      }
+
+      if (inFs || inDocPip) {
+        if (key === "ArrowUp" || code === 38) {
+          e.preventDefault();
+          e.stopPropagation();
+          nextChannel();
+          return;
+        }
+        if (key === "ArrowDown" || code === 40) {
+          e.preventDefault();
+          e.stopPropagation();
+          prevChannel();
+          return;
+        }
+      } else if (activeTag !== "INPUT" && activeTag !== "TEXTAREA" && activeTag !== "SELECT") {
+        if (inGrid) {
+          if (key === "ArrowRight" || code === 39) {
+            e.preventDefault();
+            e.stopPropagation();
+            stepGridFocus(1);
+            return;
+          }
+          if (key === "ArrowLeft" || code === 37) {
+            e.preventDefault();
+            e.stopPropagation();
+            stepGridFocus(-1);
+            return;
+          }
+          if (key === "ArrowDown" || code === 40) {
+            e.preventDefault();
+            e.stopPropagation();
+            stepGridFocus(cols);
+            return;
+          }
+          if (key === "ArrowUp" || code === 38) {
+            e.preventDefault();
+            e.stopPropagation();
+            stepGridFocus(-cols);
+            return;
+          }
+        }
+      }
+
+      if (key === "AudioVolumeMute" || code === 181 || key === "m" || key === "M") {
+        e.preventDefault();
+        e.stopPropagation();
+        toggleMuteSound();
+        return;
+      }
+
+      if (!isEmbedMode && (key === "MediaPlayPause" || code === 179 || key === "k" || key === "K")) {
+        e.preventDefault();
+        e.stopPropagation();
+        togglePlayPause();
+        return;
+      }
+
+      const digitChar = extractDigitFromKey(key, code);
+      if (digitChar && activeTag !== "INPUT" && activeTag !== "TEXTAREA" && activeTag !== "SELECT") {
+        e.preventDefault();
+        e.stopPropagation();
+        digitBuffer += digitChar;
+        showOsd(`CH ${digitBuffer}`);
+        if (digitTimer) clearTimeout(digitTimer);
+        digitTimer = setTimeout(() => {
+          const targetNum = parseInt(digitBuffer, 10);
+          digitBuffer = "";
+          if (targetNum >= 1 && targetNum <= CHANNELS.length) {
+            playChannelByIndex(targetNum - 1, false);
+          } else {
+            showOsd("চ্যানেল নম্বর পাওয়া যায়নি");
+          }
+        }, 900);
+      }
+    }
+
+    document.addEventListener("keydown", handleRemoteKeyEvent, true);
+    window.addEventListener("keydown", handleRemoteKeyEvent, true);
+    videoFrame.addEventListener("keydown", handleRemoteKeyEvent, true);
+    video.addEventListener("keydown", handleRemoteKeyEvent, true);
+
+    prevChBtn.addEventListener("click", prevChannel);
+    nextChBtn.addEventListener("click", nextChannel);
+
+    topNavLinks.addEventListener("click", (e) => {
+      const link = e.target.closest("a[data-cat]");
+      if (!link) return;
+      e.preventDefault();
+      setActiveCategory(link.dataset.cat);
+    });
+
+    window.RCC_TV_APP = {
+      setSequentialChannels,
+      loadM3uPlaylist,
+      loadChannelsFromSheet,
+      setTickerText: applyTickerText
+    };
+
+    applyTickerText();
+    syncControlButtonsUI();
+    renderCategoryTabs();
+    renderGrid();
+    playChannelByIndex(0, true);
+    loadM3uPlaylist(DEFAULT_M3U_URL);
+    loadChannelsFromSheet();
+  </script>
+</body>
+</html>

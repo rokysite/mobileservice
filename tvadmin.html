@@ -1,0 +1,451 @@
+<!DOCTYPE html>
+<html lang="bn">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Personal TV Admin - Channel Manager</title>
+  <style>
+    * { box-sizing: border-box; margin: 0; padding: 0; }
+    body {
+      font-family: "Hind Siliguri", Arial, sans-serif;
+      background: #141619;
+      color: #f1f5f9;
+      font-size: 15px;
+      padding: 14px;
+    }
+    .wrap { max-width: 820px; margin: 0 auto; }
+    .topbar {
+      background: #1b1e23;
+      border: 1px solid #2c313b;
+      border-radius: 6px;
+      padding: 10px 14px;
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 10px;
+      margin-bottom: 14px;
+      flex-wrap: wrap;
+    }
+    .title { font-size: 17px; font-weight: 800; }
+    .actions { display: flex; gap: 8px; align-items: center; flex-wrap: wrap; }
+    .btn {
+      background: #262c36;
+      color: #f8fafc;
+      border: 1px solid #3c4556;
+      padding: 6px 12px;
+      border-radius: 4px;
+      font-size: 13px;
+      font-weight: 700;
+      cursor: pointer;
+      text-decoration: none;
+    }
+    .btn:hover { background: #333b49; }
+    .btn.primary { background: #e11d48; border-color: #e11d48; color: #fff; }
+    .card {
+      background: #1b1e23;
+      border: 1px solid #2c313b;
+      border-radius: 6px;
+      padding: 14px;
+      margin-bottom: 14px;
+    }
+    .msg {
+      min-height: 20px;
+      font-size: 13px;
+      color: #38bdf8;
+      margin-bottom: 10px;
+      font-weight: 700;
+      line-height: 1.45;
+    }
+    .msg.err { color: #f87171; }
+    .form-grid {
+      display: grid;
+      grid-template-columns: 1fr 1fr;
+      gap: 10px;
+      margin-bottom: 12px;
+    }
+    .field { display: flex; flex-direction: column; gap: 4px; }
+    .field.full { grid-column: 1 / -1; }
+    .field label { font-size: 12px; color: #cbd5e1; font-weight: 700; }
+    .field input, .field select {
+      background: #121418;
+      color: #f8fafc;
+      border: 1px solid #384152;
+      border-radius: 4px;
+      padding: 8px 10px;
+      font-size: 14px;
+    }
+    .sample-box {
+      background: #121418;
+      border: 1px dashed #374151;
+      border-radius: 5px;
+      padding: 10px;
+      font-size: 12px;
+      color: #cbd5e1;
+      margin-bottom: 12px;
+      line-height: 1.5;
+    }
+    .sample-box code { color: #93c5fd; word-break: break-all; }
+    .ch-list { display: flex; flex-direction: column; gap: 8px; }
+    .ch-item {
+      background: #22262e;
+      border: 1px solid #303746;
+      border-radius: 5px;
+      padding: 8px 10px;
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 10px;
+    }
+    .ch-meta { min-width: 0; font-size: 13px; }
+    .ch-name { font-weight: 700; color: #fff; }
+    .ch-sub {
+      font-size: 12px;
+      color: #94a3b8;
+      white-space: nowrap;
+      overflow: hidden;
+      text-overflow: ellipsis;
+      max-width: 520px;
+    }
+    .row-btns { display: flex; gap: 6px; flex-shrink: 0; }
+    .mini {
+      background: #333b49;
+      color: #fff;
+      border: none;
+      padding: 5px 9px;
+      border-radius: 4px;
+      font-size: 12px;
+      font-weight: 700;
+      cursor: pointer;
+    }
+    .mini.del { background: #b91c1c; }
+
+    @media (max-width: 580px) {
+      .form-grid { grid-template-columns: 1fr; }
+      .ch-item { flex-direction: column; align-items: flex-start; }
+      .ch-sub { max-width: 100%; }
+    }
+  </style>
+</head>
+<body>
+  <div class="wrap">
+    <header class="topbar">
+      <div class="title">Personal TV Admin</div>
+      <div class="actions">
+        <a class="btn" href="index.html">Public TV View</a>
+        <button type="button" class="btn" id="logoutBtn" style="display:none;">Logout</button>
+      </div>
+    </header>
+
+    <div class="card">
+      <div class="msg" id="statusMsg"></div>
+
+      <form id="loginForm">
+        <div class="form-grid">
+          <div class="field">
+            <label for="username">Username</label>
+            <input type="text" id="username" required autocomplete="username">
+          </div>
+          <div class="field">
+            <label for="password">Password</label>
+            <input type="password" id="password" required autocomplete="current-password">
+          </div>
+        </div>
+        <button type="submit" class="btn primary" id="loginBtn">Login</button>
+      </form>
+
+      <div id="panelArea" style="display:none;">
+        <div class="sample-box">
+          <strong>নমুনা ফরম্যাট (Google Sheet / ফর্ম):</strong><br>
+          নাম: <code>Matribhumi TV</code> | ক্যাটাগরি: <code>Bangla</code><br>
+          লোগো লিংক: <code>https://encrypted-tbn0.gstatic.com/images?q=tbn:ANd9GcSXaLOV7TzfrKxJKIa3aLxJYj3UNw6f4yH_6QCyxLNx_bFjZdUAggaNkWrG&s=10</code><br>
+          স্ট্রিম লিংক: <code>https://live.playmax.live/matribhumi/index.m3u8</code>
+        </div>
+
+        <form id="channelForm">
+          <input type="hidden" id="editId">
+          <div class="form-grid">
+            <div class="field">
+              <label for="chName">চ্যানেলের নাম</label>
+              <input type="text" id="chName" required placeholder="যেমন: Matribhumi TV">
+            </div>
+            <div class="field">
+              <label for="chCategory">ক্যাটাগরি</label>
+              <select id="chCategory">
+                <option value="Bangla">Bangla</option>
+                <option value="News">News</option>
+                <option value="Islamic">Islamic</option>
+                <option value="English">English</option>
+                <option value="Entertainment">Entertainment</option>
+              </select>
+            </div>
+            <div class="field full">
+              <label for="chLogo">লোগোর লিংক (ঐচ্ছিক — ফাঁকা রাখলে অটো লোগো হবে)</label>
+              <input type="url" id="chLogo" placeholder="https://...">
+            </div>
+            <div class="field full">
+              <label for="chUrl">স্ট্রিম লিংক (.m3u8)</label>
+              <input type="url" id="chUrl" required placeholder="https://.../index.m3u8">
+            </div>
+          </div>
+          <div class="actions">
+            <button type="submit" class="btn primary" id="saveBtn">চ্যানেল সেভ করুন</button>
+            <button type="button" class="btn" id="fillSampleBtn">নমুনা বসান</button>
+            <button type="button" class="btn" id="clearBtn">ক্লিয়ার</button>
+          </div>
+        </form>
+      </div>
+    </div>
+
+    <div class="card" id="listCard" style="display:none;">
+      <div style="font-weight:800; margin-bottom:10px;">চ্যানেল তালিকা (Google Sheet)</div>
+      <div class="ch-list" id="chList"></div>
+    </div>
+  </div>
+
+  <script>
+    // এখানে আপনার Google Apps Script Web App URL (https://script.google.com/macros/s/.../exec) বসান:
+    const GAS_WEB_APP_URL = "https://script.google.com/macros/s/AKfycbyKjWZd9Vdeky_48EZIVlEAiV93qjZNYrv3xhHXotlOqozcB6FOCTnTBw8hJae650C85g/exec";
+
+    const statusMsg = document.getElementById("statusMsg");
+    const loginForm = document.getElementById("loginForm");
+    const loginBtn = document.getElementById("loginBtn");
+    const panelArea = document.getElementById("panelArea");
+    const listCard = document.getElementById("listCard");
+    const chListEl = document.getElementById("chList");
+    const logoutBtn = document.getElementById("logoutBtn");
+    const channelForm = document.getElementById("channelForm");
+    const clearBtn = document.getElementById("clearBtn");
+    const fillSampleBtn = document.getElementById("fillSampleBtn");
+
+    let sessionUser = null;
+    let channels = [];
+    let idleTimer = null;
+    const IDLE_LIMIT_MS = 10 * 60 * 1000;
+
+    function setMsg(text, isError = false) {
+      statusMsg.textContent = text;
+      statusMsg.classList.toggle("err", Boolean(isError));
+    }
+
+    if (location.protocol === "file:") {
+      setMsg("লগিন করুন", true);
+    }
+
+    function resetIdle() {
+      if (idleTimer) clearTimeout(idleTimer);
+      if (!sessionUser) return;
+      idleTimer = setTimeout(() => {
+        doLogout("১০ মিনিট নিষ্ক্রিয় থাকায় অটো-লগআউট হয়েছে।");
+      }, IDLE_LIMIT_MS);
+    }
+
+    ["click", "keydown", "mousemove", "touchstart"].forEach(ev => {
+      document.addEventListener(ev, resetIdle, { passive: true });
+    });
+
+    function doLogout(msg = "") {
+      sessionUser = null;
+      if (idleTimer) clearTimeout(idleTimer);
+      logoutBtn.style.display = "none";
+      loginForm.style.display = "block";
+      panelArea.style.display = "none";
+      listCard.style.display = "none";
+      setMsg(msg, false);
+    }
+
+    logoutBtn.addEventListener("click", () => doLogout("লগআউট সম্পন্ন হয়েছে।"));
+
+    async function apiPost(payload) {
+      const url = (GAS_WEB_APP_URL || "").trim();
+      if (!url || url.indexOf("https://script.google.com/macros/s/") !== 0) {
+        throw new Error("GAS_WEB_APP_URL সঠিক /exec লিংক নয়। কোডে সঠিক Web App URL বসান।");
+      }
+      try {
+        const res = await fetch(url, {
+          method: "POST",
+          mode: "cors",
+          redirect: "follow",
+          headers: { "Content-Type": "text/plain;charset=utf-8" },
+          body: JSON.stringify(payload)
+        });
+        const rawText = await res.text();
+        try {
+          return JSON.parse(rawText);
+        } catch (_parseErr) {
+          throw new Error("Apps Script থেকে বৈধ JSON আসেনি। Web App Access 'Anyone' করা আছে কি না দেখুন।");
+        }
+      } catch (err) {
+        if (err && err.message === "Failed to fetch") {
+          throw new Error("Failed to fetch — ইন্টারনেট, Web App URL, 'Anyone' অ্যাক্সেস অথবা file:// প্রোটোকল চেক করুন।");
+        }
+        throw err;
+      }
+    }
+
+    async function fetchChannels() {
+      const url = (GAS_WEB_APP_URL || "").trim();
+      if (!url || url.indexOf("https://script.google.com/macros/s/") !== 0) return;
+      const res = await fetch(url + "?action=getChannels&_t=" + Date.now(), {
+        method: "GET",
+        mode: "cors",
+        redirect: "follow"
+      });
+      const data = await res.json();
+      if (data && data.ok) {
+        channels = data.channels || [];
+        renderChannels();
+      }
+    }
+
+    function resetForm() {
+      document.getElementById("editId").value = "";
+      document.getElementById("chName").value = "";
+      document.getElementById("chCategory").value = "Bangla";
+      document.getElementById("chLogo").value = "";
+      document.getElementById("chUrl").value = "";
+      document.getElementById("saveBtn").textContent = "চ্যানেল সেভ করুন";
+    }
+
+    clearBtn.addEventListener("click", resetForm);
+
+    fillSampleBtn.addEventListener("click", () => {
+      document.getElementById("editId").value = "";
+      document.getElementById("chName").value = "Al Jazeera English";
+      document.getElementById("chCategory").value = "News";
+      document.getElementById("chLogo").value = "";
+      document.getElementById("chUrl").value = "https://live-hls-web-aje.getaj.net/AJE/index.m3u8";
+      document.getElementById("saveBtn").textContent = "চ্যানেল সেভ করুন";
+      setMsg("নমুনা ডেটা ফর্মে বসানো হয়েছে।");
+    });
+
+    loginForm.addEventListener("submit", async (e) => {
+      e.preventDefault();
+      const username = document.getElementById("username").value.trim();
+      const password = document.getElementById("password").value.trim();
+      loginBtn.disabled = true;
+      setMsg("লগিন যাচাই হচ্ছে...");
+      try {
+        const data = await apiPost({ action: "login", username, password });
+        if (!data.ok) {
+          setMsg(data.error || "লগিন ব্যর্থ হয়েছে", true);
+          return;
+        }
+        sessionUser = { username, password };
+        resetIdle();
+        loginForm.reset();
+        loginForm.style.display = "none";
+        panelArea.style.display = "block";
+        listCard.style.display = "block";
+        logoutBtn.style.display = "inline-block";
+        setMsg("স্বাগতম, " + username);
+        await fetchChannels();
+      } catch (err) {
+        setMsg(err.message, true);
+      } finally {
+        loginBtn.disabled = false;
+      }
+    });
+
+    channelForm.addEventListener("submit", async (e) => {
+      e.preventDefault();
+      if (!sessionUser) return;
+      const editId = document.getElementById("editId").value.trim();
+      const ch = {
+        id: editId,
+        name: document.getElementById("chName").value.trim(),
+        category: document.getElementById("chCategory").value,
+        logo: document.getElementById("chLogo").value.trim(),
+        url: document.getElementById("chUrl").value.trim()
+      };
+      setMsg("Google Sheet-এ সেভ হচ্ছে...");
+      try {
+        const data = await apiPost({
+          action: editId ? "updateChannel" : "addChannel",
+          username: sessionUser.username,
+          password: sessionUser.password,
+          channel: ch
+        });
+        if (!data.ok) {
+          setMsg(data.error || "সেভ করা যায়নি", true);
+          return;
+        }
+        channels = data.channels || [];
+        resetForm();
+        renderChannels();
+        setMsg("সিটে সেভ হয়েছে।");
+      } catch (err) {
+        setMsg(err.message, true);
+      }
+    });
+
+    function renderChannels() {
+      chListEl.innerHTML = "";
+      channels.forEach((ch, i) => {
+        const item = document.createElement("div");
+        item.className = "ch-item";
+
+        const meta = document.createElement("div");
+        meta.className = "ch-meta";
+
+        const nm = document.createElement("div");
+        nm.className = "ch-name";
+        nm.textContent = `${String(i + 1).padStart(2, "0")}. ${ch.name} (${ch.category})`;
+
+        const sub = document.createElement("div");
+        sub.className = "ch-sub";
+        sub.textContent = ch.url;
+
+        meta.appendChild(nm);
+        meta.appendChild(sub);
+
+        const btns = document.createElement("div");
+        btns.className = "row-btns";
+
+        const editBtn = document.createElement("button");
+        editBtn.type = "button";
+        editBtn.className = "mini";
+        editBtn.textContent = "Edit";
+        editBtn.addEventListener("click", () => {
+          document.getElementById("editId").value = ch.id || "";
+          document.getElementById("chName").value = ch.name || "";
+          document.getElementById("chCategory").value = ch.category || "Bangla";
+          document.getElementById("chLogo").value = ch.logo || "";
+          document.getElementById("chUrl").value = ch.url || "";
+          document.getElementById("saveBtn").textContent = "আপডেট করুন";
+          window.scrollTo({ top: 0, behavior: "smooth" });
+        });
+
+        const delBtn = document.createElement("button");
+        delBtn.type = "button";
+        delBtn.className = "mini del";
+        delBtn.textContent = "Delete";
+        delBtn.addEventListener("click", async () => {
+          if (!sessionUser) return;
+          setMsg("ডিলিট হচ্ছে...");
+          try {
+            const data = await apiPost({
+              action: "deleteChannel",
+              username: sessionUser.username,
+              password: sessionUser.password,
+              id: ch.id
+            });
+            if (data.ok) {
+              channels = data.channels || [];
+              renderChannels();
+              setMsg("চ্যানেল ডিলিট হয়েছে।");
+            }
+          } catch (err) {
+            setMsg(err.message, true);
+          }
+        });
+
+        btns.appendChild(editBtn);
+        btns.appendChild(delBtn);
+        item.appendChild(meta);
+        item.appendChild(btns);
+        chListEl.appendChild(item);
+      });
+    }
+  </script>
+</body>
+</html>
