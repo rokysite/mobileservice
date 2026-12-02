@@ -3,6 +3,11 @@
 <head>
   <meta charset="UTF-8">
   <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover">
+  <meta name="theme-color" content="#141619">
+  <meta name="mobile-web-app-capable" content="yes">
+  <meta name="apple-mobile-web-app-capable" content="yes">
+  <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+  <meta name="apple-mobile-web-app-title" content="RCC TV">
   <title>RCC TV</title>
   <link rel="preconnect" href="https://cdn.jsdelivr.net" crossorigin>
   <link rel="preconnect" href="https://script.google.com" crossorigin>
@@ -16,6 +21,7 @@
       background: #141619;
       color: #f1f5f9;
       font-size: 16px;
+      -webkit-tap-highlight-color: transparent;
     }
 
     /* Smart TV / D-Pad Focus Visibility */
@@ -188,6 +194,7 @@
       font-size: 13px;
       font-weight: 700;
       cursor: pointer;
+      touch-action: manipulation;
     }
     .ch-nav-btn:hover, .ch-nav-btn:focus {
       background: #e11d48;
@@ -223,6 +230,7 @@
       cursor: pointer;
       overflow: hidden;
       transform: translateZ(0);
+      touch-action: manipulation;
     }
 
     /* Borderless Always-On-Top Popup PiP Mode */
@@ -463,6 +471,7 @@
       justify-content: center;
       gap: 4px;
       opacity: 0.78;
+      touch-action: manipulation;
     }
     .overlay-ctrl-btn:hover, .overlay-ctrl-btn:focus {
       opacity: 1;
@@ -572,6 +581,7 @@
       font-weight: 700;
       cursor: pointer;
       white-space: nowrap;
+      touch-action: manipulation;
     }
     .cat-btn:hover, .cat-btn:focus {
       background: #303744;
@@ -619,6 +629,7 @@
       min-height: 84px;
       overflow: hidden;
       min-width: 0;
+      touch-action: manipulation;
       content-visibility: auto;
       contain-intrinsic-size: 108px 84px;
     }
@@ -726,8 +737,8 @@
       .nav-links a { padding: 3px 6px; font-size: 13px; }
       .player-header { padding: 5px 8px; }
       .cur-ch-text { font-size: 14px; }
-      .ch-nav-btn { padding: 4px 7px; font-size: 12px; }
-      .overlay-ctrl-btn { padding: 3.5px 6px; font-size: 11.5px; }
+      .ch-nav-btn { padding: 5px 8px; font-size: 12.5px; }
+      .overlay-ctrl-btn { padding: 4px 7px; font-size: 12px; }
       .channels-card { padding: 5px; }
       .logo-grid {
         grid-template-columns: repeat(auto-fill, minmax(94px, 1fr));
@@ -759,7 +770,7 @@
         <a href="#news" data-cat="News" tabindex="0">News</a>
         <a href="#islamic" data-cat="Islamic" tabindex="0">Islamic</a>
         <a href="#entertainment" data-cat="Entertainment" tabindex="0">Entertainment</a>
-        <a href="#english" data-cat="RCC" tabindex="0">RCC</a>
+        <a href="#RCC" data-cat="RCC" tabindex="0">RCC</a>
       </nav>
     </div>
   </header>
@@ -825,6 +836,9 @@
   </main>
 
   <script>
+    // অ্যাপ ভার্সন (কোডে কোনো পরিবর্তন করলে নতুন ভার্সন নাম দিলে সব ডিভাইসে আপডেট হবে):
+    const APP_VERSION = "rcc-tv-app-v2026-12-02";
+
     // এখানে আপনার Google Apps Script Web App URL (https://script.google.com/macros/s/.../exec) বসান:
     const GAS_WEB_APP_URL = "https://script.google.com/macros/s/AKfycbyKjWZd9Vdeky_48EZIVlEAiV93qjZNYrv3xhHXotlOqozcB6FOCTnTBw8hJae650C85g/exec";
 
@@ -851,6 +865,78 @@
 
     // ৩) একাধিক আলাদা চ্যানেল নম্বরের জন্য আলাদা লিখা:
     const CHANNEL_TICKER_RULES = [];
+
+    // PWA Manifest ও Service Worker সেটআপ (যাতে এটি সব ডিভাইসে অ্যাপ হিসেবে কাজ করে)
+    (function setupAppShell() {
+      try {
+        const iconSvg = encodeURIComponent(
+          '<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 192 192"><rect width="192" height="192" rx="36" fill="#141619"/><rect x="24" y="42" width="144" height="108" rx="14" fill="#1b1e23" stroke="#e11d48" stroke-width="8"/><text x="96" y="112" text-anchor="middle" fill="#ffffff" font-family="Arial,sans-serif" font-weight="900" font-size="44">TV</text></svg>'
+        );
+        const iconDataUrl = `data:image/svg+xml;charset=utf-8,${iconSvg}`;
+
+        const appleLink = document.createElement("link");
+        appleLink.rel = "apple-touch-icon";
+        appleLink.href = iconDataUrl;
+        document.head.appendChild(appleLink);
+
+        const manifestObj = {
+          name: "RCC TV",
+          short_name: "RCC TV",
+          description: "RCC Live TV App for Mobile, PC and Smart TV",
+          start_url: "./",
+          scope: "./",
+          display: "standalone",
+          orientation: "any",
+          background_color: "#141619",
+          theme_color: "#141619",
+          icons: [
+            { src: iconDataUrl, sizes: "192x192", type: "image/svg+xml", purpose: "any maskable" },
+            { src: iconDataUrl, sizes: "512x512", type: "image/svg+xml", purpose: "any maskable" }
+          ]
+        };
+
+        const manifestBlob = new Blob([JSON.stringify(manifestObj)], { type: "application/manifest+json" });
+        const manifestUrl = URL.createObjectURL(manifestBlob);
+        const manifestLink = document.createElement("link");
+        manifestLink.rel = "manifest";
+        manifestLink.href = manifestUrl;
+        document.head.appendChild(manifestLink);
+      } catch (_e) {}
+
+      if ("serviceWorker" in navigator && (window.location.protocol === "http:" || window.location.protocol === "https:")) {
+        try {
+          const swCode = `
+            const CACHE_NAME = "${APP_VERSION}";
+            self.addEventListener("install", (event) => {
+              self.skipWaiting();
+              event.waitUntil(caches.open(CACHE_NAME).catch(() => {}));
+            });
+            self.addEventListener("activate", (event) => {
+              event.waitUntil(
+                caches.keys().then((keys) =>
+                  Promise.all(keys.filter((k) => k !== CACHE_NAME).map((k) => caches.delete(k)))
+                ).then(() => self.clients.claim())
+              );
+            });
+            self.addEventListener("fetch", (event) => {
+              if (event.request.method !== "GET") return;
+              const reqUrl = event.request.url || "";
+              if (reqUrl.includes("script.google.com") || reqUrl.includes(".m3u8") || reqUrl.includes(".m3u") || reqUrl.includes(".ts")) {
+                return;
+              }
+              event.respondWith(
+                fetch(event.request).catch(() => caches.match(event.request))
+              );
+            });
+          `;
+          const swBlob = new Blob([swCode], { type: "application/javascript" });
+          const swUrl = URL.createObjectURL(swBlob);
+          window.addEventListener("load", () => {
+            navigator.serviceWorker.register(swUrl, { scope: "./" }).catch(() => {});
+          });
+        } catch (_e) {}
+      }
+    })();
 
     const BASE_CATEGORIES = ["All", "Bangla", "News", "Islamic", "English", "Entertainment"];
     const AUTO_BRAND_MAP = {
@@ -2214,7 +2300,10 @@
         const isActive = cat.toLowerCase() === activeCategory.toLowerCase();
         btn.className = "cat-btn" + (isActive ? " active" : "");
         btn.textContent = cat;
-        btn.addEventListener("click", () => setActiveCategory(cat));
+        btn.addEventListener("click", (e) => {
+          e.preventDefault();
+          setActiveCategory(cat);
+        });
         frag.appendChild(btn);
       });
       catTabs.appendChild(frag);
@@ -2261,7 +2350,10 @@
         tile.appendChild(catTag);
         tile.appendChild(logoEl);
         tile.appendChild(label);
-        tile.addEventListener("click", () => playChannelByIndex(idx, false));
+        tile.addEventListener("click", (e) => {
+          e.preventDefault();
+          playChannelByIndex(idx, false);
+        });
         frag.appendChild(tile);
       });
       logoGrid.appendChild(frag);
@@ -2442,8 +2534,14 @@
     videoFrame.addEventListener("keydown", handleRemoteKeyEvent, true);
     video.addEventListener("keydown", handleRemoteKeyEvent, true);
 
-    prevChBtn.addEventListener("click", prevChannel);
-    nextChBtn.addEventListener("click", nextChannel);
+    prevChBtn.addEventListener("click", (e) => {
+      e.preventDefault();
+      prevChannel();
+    });
+    nextChBtn.addEventListener("click", (e) => {
+      e.preventDefault();
+      nextChannel();
+    });
 
     topNavLinks.addEventListener("click", (e) => {
       const link = e.target.closest("a[data-cat]");
