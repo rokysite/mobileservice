@@ -3,17 +3,10 @@
 <head>
   <meta charset="UTF-8">
   <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover">
-  <meta name="theme-color" content="#141619">
-  <meta name="mobile-web-app-capable" content="yes">
-  <meta name="apple-mobile-web-app-capable" content="yes">
-  <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
-  <meta name="apple-mobile-web-app-title" content="RCC TV">
   <title>RCC TV</title>
-  <link rel="preconnect" href="https://cdn.jsdelivr.net" crossorigin>
-  <link rel="preconnect" href="https://script.google.com" crossorigin>
   <script src="https://cdn.jsdelivr.net/npm/hls.js@latest"></script>
   <style>
-    * { box-sizing: border-box; margin: 0; padding: 0; }
+- { box-sizing: border-box; margin: 0; padding: 0; }
     html, body {
       max-width: 100%;
       overflow-x: hidden;
@@ -21,7 +14,6 @@
       background: #141619;
       color: #f1f5f9;
       font-size: 16px;
-      -webkit-tap-highlight-color: transparent;
     }
 
     /* Smart TV / D-Pad Focus Visibility */
@@ -194,7 +186,6 @@
       font-size: 13px;
       font-weight: 700;
       cursor: pointer;
-      touch-action: manipulation;
     }
     .ch-nav-btn:hover, .ch-nav-btn:focus {
       background: #e11d48;
@@ -230,7 +221,6 @@
       cursor: pointer;
       overflow: hidden;
       transform: translateZ(0);
-      touch-action: manipulation;
     }
 
     /* Borderless Always-On-Top Popup PiP Mode */
@@ -471,7 +461,6 @@
       justify-content: center;
       gap: 4px;
       opacity: 0.78;
-      touch-action: manipulation;
     }
     .overlay-ctrl-btn:hover, .overlay-ctrl-btn:focus {
       opacity: 1;
@@ -490,7 +479,7 @@
       opacity: 0.95;
     }
 
-    /* Optional Bottom Scrolling Text Overlay (Shown every 15 minutes) */
+    /* Optional Bottom Scrolling Text Overlay */
     .ticker-overlay {
       display: none;
       position: absolute;
@@ -581,7 +570,6 @@
       font-weight: 700;
       cursor: pointer;
       white-space: nowrap;
-      touch-action: manipulation;
     }
     .cat-btn:hover, .cat-btn:focus {
       background: #303744;
@@ -602,7 +590,6 @@
       overflow-y: auto;
       scroll-behavior: auto;
       padding: 2px;
-      contain: layout style;
     }
     .empty-cat-msg {
       grid-column: 1 / -1;
@@ -629,9 +616,6 @@
       min-height: 84px;
       overflow: hidden;
       min-width: 0;
-      touch-action: manipulation;
-      content-visibility: auto;
-      contain-intrinsic-size: 108px 84px;
     }
     .tile-btn:hover, .tile-btn:focus {
       border-color: #38bdf8;
@@ -737,8 +721,8 @@
       .nav-links a { padding: 3px 6px; font-size: 13px; }
       .player-header { padding: 5px 8px; }
       .cur-ch-text { font-size: 14px; }
-      .ch-nav-btn { padding: 5px 8px; font-size: 12.5px; }
-      .overlay-ctrl-btn { padding: 4px 7px; font-size: 12px; }
+      .ch-nav-btn { padding: 4px 7px; font-size: 12px; }
+      .overlay-ctrl-btn { padding: 3.5px 6px; font-size: 11.5px; }
       .channels-card { padding: 5px; }
       .logo-grid {
         grid-template-columns: repeat(auto-fill, minmax(94px, 1fr));
@@ -803,7 +787,7 @@
         <button type="button" class="pip-move-handle" id="pipMoveHandle" title="সরান" tabindex="-1">✥</button>
         <button type="button" class="pip-close-btn" id="pipCloseBtn" title="মূল পেজে ফিরুন" tabindex="0">✕</button>
         <div class="tv-osd" id="tvOsd">01 - Channel</div>
-        <video id="video" autoplay playsinline webkit-playsinline preload="auto" tabindex="-1"></video>
+        <video id="video" autoplay playsinline webkit-playsinline preload="metadata" tabindex="-1"></video>
         <iframe
           id="embedFrame"
           class="embed-frame"
@@ -836,20 +820,17 @@
   </main>
 
   <script>
-    // অ্যাপ ভার্সন (কোডে কোনো পরিবর্তন করলে নতুন ভার্সন নাম দিলে সব ডিভাইসে আপডেট হবে):
-    const APP_VERSION = "rcc-tv-app-v2026-12-02";
-
     // এখানে আপনার Google Apps Script Web App URL (https://script.google.com/macros/s/.../exec) বসান:
     const GAS_WEB_APP_URL = "https://script.google.com/macros/s/AKfycbyKjWZd9Vdeky_48EZIVlEAiV93qjZNYrv3xhHXotlOqozcB6FOCTnTBw8hJae650C85g/exec";
 
-    // Google Sheet অটো রিফ্রেশ সময় (হালকা রাখতে ডিফল্ট ৬০ সেকেন্ড):
-    const SHEET_SYNC_INTERVAL_MS = 60000;
+    // Google Sheet অটো রিফ্রেশ সময় (মিলিসেকেন্ডে; ডিফল্ট ৩০ সেকেন্ড):
+    const SHEET_SYNC_INTERVAL_MS = 30000;
 
     // স্ক্রিনে লেখা কতক্ষণ পরপর আসবে (১৫ মিনিট = 900000 ms):
     const TICKER_INTERVAL_MS = 15 * 60 * 1000;
 
-    // রিমোট দিয়ে নম্বর টেপার পর OK/Enter ছাড়াই স্বয়ংক্রিয়ভাবে চ্যানেল ধরার সময় (ms):
-    const NUMBER_SEARCH_DELAY_MS = 1500;
+    // একাধিক ডিজিট (যেমন 10, 123, 500) টেপার জন্য প্রতি চাপের পর অপেক্ষার সময় (ms):
+    const NUMBER_SEARCH_DELAY_MS = 1600;
 
     // .m3u TV Link URL দিন (একটি লিংক বা একাধিক লিংক অ্যারে আকারে দিতে পারেন):
     const DEFAULT_M3U_URL = "";
@@ -866,79 +847,7 @@
     // ৩) একাধিক আলাদা চ্যানেল নম্বরের জন্য আলাদা লিখা:
     const CHANNEL_TICKER_RULES = [];
 
-    // PWA Manifest ও Service Worker সেটআপ (যাতে এটি সব ডিভাইসে অ্যাপ হিসেবে কাজ করে)
-    (function setupAppShell() {
-      try {
-        const iconSvg = encodeURIComponent(
-          '<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 192 192"><rect width="192" height="192" rx="36" fill="#141619"/><rect x="24" y="42" width="144" height="108" rx="14" fill="#1b1e23" stroke="#e11d48" stroke-width="8"/><text x="96" y="112" text-anchor="middle" fill="#ffffff" font-family="Arial,sans-serif" font-weight="900" font-size="44">TV</text></svg>'
-        );
-        const iconDataUrl = `data:image/svg+xml;charset=utf-8,${iconSvg}`;
-
-        const appleLink = document.createElement("link");
-        appleLink.rel = "apple-touch-icon";
-        appleLink.href = iconDataUrl;
-        document.head.appendChild(appleLink);
-
-        const manifestObj = {
-          name: "RCC TV",
-          short_name: "RCC TV",
-          description: "RCC Live TV App for Mobile, PC and Smart TV",
-          start_url: "./",
-          scope: "./",
-          display: "standalone",
-          orientation: "any",
-          background_color: "#141619",
-          theme_color: "#141619",
-          icons: [
-            { src: iconDataUrl, sizes: "192x192", type: "image/svg+xml", purpose: "any maskable" },
-            { src: iconDataUrl, sizes: "512x512", type: "image/svg+xml", purpose: "any maskable" }
-          ]
-        };
-
-        const manifestBlob = new Blob([JSON.stringify(manifestObj)], { type: "application/manifest+json" });
-        const manifestUrl = URL.createObjectURL(manifestBlob);
-        const manifestLink = document.createElement("link");
-        manifestLink.rel = "manifest";
-        manifestLink.href = manifestUrl;
-        document.head.appendChild(manifestLink);
-      } catch (_e) {}
-
-      if ("serviceWorker" in navigator && (window.location.protocol === "http:" || window.location.protocol === "https:")) {
-        try {
-          const swCode = `
-            const CACHE_NAME = "${APP_VERSION}";
-            self.addEventListener("install", (event) => {
-              self.skipWaiting();
-              event.waitUntil(caches.open(CACHE_NAME).catch(() => {}));
-            });
-            self.addEventListener("activate", (event) => {
-              event.waitUntil(
-                caches.keys().then((keys) =>
-                  Promise.all(keys.filter((k) => k !== CACHE_NAME).map((k) => caches.delete(k)))
-                ).then(() => self.clients.claim())
-              );
-            });
-            self.addEventListener("fetch", (event) => {
-              if (event.request.method !== "GET") return;
-              const reqUrl = event.request.url || "";
-              if (reqUrl.includes("script.google.com") || reqUrl.includes(".m3u8") || reqUrl.includes(".m3u") || reqUrl.includes(".ts")) {
-                return;
-              }
-              event.respondWith(
-                fetch(event.request).catch(() => caches.match(event.request))
-              );
-            });
-          `;
-          const swBlob = new Blob([swCode], { type: "application/javascript" });
-          const swUrl = URL.createObjectURL(swBlob);
-          window.addEventListener("load", () => {
-            navigator.serviceWorker.register(swUrl, { scope: "./" }).catch(() => {});
-          });
-        } catch (_e) {}
-      }
-    })();
-
-    const BASE_CATEGORIES = ["All", "Bangla", "News", "Islamic", "English", "Entertainment"];
+    const BASE_CATEGORIES = ["All", "Bangla", "News", "Islamic", "Entertainment", "RCC" ];
     const AUTO_BRAND_MAP = {
       "al jazeera": { code: "AJE", bg: "#d97706", sub: "NEWS" },
       "nhk": { code: "NHK", bg: "#1d4ed8", sub: "WORLD" },
@@ -987,7 +896,7 @@
       if (lower.includes("entertain") || lower.includes("movie") || lower.includes("music") || lower.includes("series")) {
         return "Entertainment";
       }
-      if (lower.includes("english")) return "English";
+      if (lower.includes("RCC")) return "RCC";
       if (lower.includes("bangla") || lower.includes("general")) return "Bangla";
       return first;
     }
@@ -1343,7 +1252,7 @@
 
       showTickerOnce();
       tickerRepeatTimer = setInterval(() => {
-        if (!document.hidden && activeTickerText) {
+        if (activeTickerText) {
           showTickerOnce();
         }
       }, TICKER_INTERVAL_MS);
@@ -1384,17 +1293,33 @@
       }
     }
 
+    function updatePipMediaSessionMetadata() {
+      if ("mediaSession" in navigator && CHANNELS[currentIndex]) {
+        try {
+          const ch = CHANNELS[currentIndex];
+          const chNumStr = String(currentIndex + 1).padStart(2, "0");
+          navigator.mediaSession.metadata = new MediaMetadata({
+            title: `${chNumStr} - ${ch.name || "TV Channel"}`,
+            artist: ch.category || "RCC TV",
+            artwork: ch.logo ? [{ src: ch.logo, sizes: "192x192", type: "image/png" }] : []
+          });
+        } catch (_e) {}
+      }
+    }
+
     async function openPopupPip() {
       if (isFullscreenActive()) {
         exitFrameFullscreen();
       }
 
+      // Use native Video PiP for non-embed video streams so OS keeps it on top across windows/apps
       if (!isEmbedMode && document.pictureInPictureEnabled && typeof video.requestPictureInPicture === "function" && video.readyState >= 1) {
         try {
           await video.requestPictureInPicture();
           nativeVideoPipActive = true;
           popupPipActive = false;
           syncPipUI();
+          updatePipMediaSessionMetadata();
           return;
         } catch (_e) {
           nativeVideoPipActive = false;
@@ -1428,6 +1353,7 @@
     video.addEventListener("enterpictureinpicture", () => {
       nativeVideoPipActive = true;
       syncPipUI();
+      updatePipMediaSessionMetadata();
     });
 
     video.addEventListener("leavepictureinpicture", () => {
@@ -1916,10 +1842,7 @@
       e.preventDefault();
       e.stopPropagation();
 
-      try {
-        window.focus();
-        videoFrame.focus({ preventScroll: true });
-      } catch (_e) {}
+      try { videoFrame.focus({ preventScroll: true }); } catch (_e) {}
 
       if (popupPipActive) {
         return;
@@ -1995,7 +1918,7 @@
       }
     }, { passive: false });
 
-    function showOsd(text, durationMs = 2000) {
+    function showOsd(text, durationMs = 2200) {
       tvOsd.textContent = text;
       tvOsd.classList.add("show");
       if (osdTimer) clearTimeout(osdTimer);
@@ -2072,15 +1995,10 @@
         if (seq !== switchSeq || isEmbedMode || userPaused) return;
         if (!video.paused && video.readyState < 2) {
           try {
-            if (instance) {
-              instance.startLoad();
-              if (video.currentTime >= 0) {
-                video.play().catch(() => {});
-              }
-            }
+            if (instance) instance.startLoad();
           } catch (_e) {}
         }
-      }, 3500);
+      }, 3000);
     }
 
     video.addEventListener("waiting", () => {
@@ -2126,6 +2044,7 @@
       showOsd(`${chNumStr} - ${channel.name || "TV Channel"}`);
       highlightActiveTile();
       ensureAlwaysOnTop();
+      updatePipMediaSessionMetadata();
 
       cleanupPlayer();
       if (!streamUrl) {
@@ -2176,17 +2095,16 @@
           lowLatencyMode: false,
           startLevel: -1,
           capLevelToPlayerSize: false,
-          maxBufferLength: 12,
-          maxMaxBufferLength: 24,
-          maxBufferSize: 24 * 1000 * 1000,
-          backBufferLength: 6,
-          fragLoadingTimeOut: 8000,
-          manifestLoadingTimeOut: 8000,
-          levelLoadingTimeOut: 8000,
-          abrEwmaDefaultEstimate: 3000000,
-          abrBandWidthFactor: 0.95,
-          abrBandWidthUpFactor: 0.95,
-          abrMaxWithRealBitrate: true
+          maxBufferLength: 6,
+          maxMaxBufferLength: 14,
+          maxBufferSize: 16 * 1000 * 1000,
+          backBufferLength: 4,
+          fragLoadingTimeOut: 6000,
+          manifestLoadingTimeOut: 6000,
+          levelLoadingTimeOut: 6000,
+          abrEwmaDefaultEstimate: 2500000,
+          abrBandWidthFactor: 0.9,
+          abrBandWidthUpFactor: 0.85
         });
         hls = instance;
         armStallGuard(seq, instance);
@@ -2199,15 +2117,9 @@
         instance.on(Hls.Events.ERROR, (_event, data) => {
           if (seq !== switchSeq || !data.fatal || userPaused) return;
           errorRetries += 1;
-          if (errorRetries <= 5) {
-            if (data.type === Hls.ErrorTypes.NETWORK_ERROR) {
-              instance.startLoad();
-              return;
-            }
-            if (data.type === Hls.ErrorTypes.MEDIA_ERROR) {
-              instance.recoverMediaError();
-              return;
-            }
+          if (errorRetries <= 4) {
+            if (data.type === Hls.ErrorTypes.NETWORK_ERROR) { instance.startLoad(); return; }
+            if (data.type === Hls.ErrorTypes.MEDIA_ERROR) { instance.recoverMediaError(); return; }
           }
           clearTimers();
         });
@@ -2242,6 +2154,17 @@
 
     function nextChannel() { stepCategoryChannel(1); }
     function prevChannel() { stepCategoryChannel(-1); }
+
+    if ("mediaSession" in navigator) {
+      try {
+        navigator.mediaSession.setActionHandler("nexttrack", () => {
+          if (isAnyPipActive()) nextChannel();
+        });
+        navigator.mediaSession.setActionHandler("previoustrack", () => {
+          if (isAnyPipActive()) prevChannel();
+        });
+      } catch (_e) {}
+    }
 
     function createAutoLogoElement(channel) {
       const meta = getAutoLogoMeta(channel.name);
@@ -2292,7 +2215,6 @@
     function renderCategoryTabs() {
       catTabs.innerHTML = "";
       const cats = getCategoryList();
-      const frag = document.createDocumentFragment();
       cats.forEach(cat => {
         const btn = document.createElement("button");
         btn.type = "button";
@@ -2300,13 +2222,9 @@
         const isActive = cat.toLowerCase() === activeCategory.toLowerCase();
         btn.className = "cat-btn" + (isActive ? " active" : "");
         btn.textContent = cat;
-        btn.addEventListener("click", (e) => {
-          e.preventDefault();
-          setActiveCategory(cat);
-        });
-        frag.appendChild(btn);
+        btn.addEventListener("click", () => setActiveCategory(cat));
+        catTabs.appendChild(btn);
       });
-      catTabs.appendChild(frag);
     }
 
     function renderGrid() {
@@ -2350,10 +2268,7 @@
         tile.appendChild(catTag);
         tile.appendChild(logoEl);
         tile.appendChild(label);
-        tile.addEventListener("click", (e) => {
-          e.preventDefault();
-          playChannelByIndex(idx, false);
-        });
+        tile.addEventListener("click", () => playChannelByIndex(idx, false));
         frag.appendChild(tile);
       });
       logoGrid.appendChild(frag);
@@ -2534,14 +2449,8 @@
     videoFrame.addEventListener("keydown", handleRemoteKeyEvent, true);
     video.addEventListener("keydown", handleRemoteKeyEvent, true);
 
-    prevChBtn.addEventListener("click", (e) => {
-      e.preventDefault();
-      prevChannel();
-    });
-    nextChBtn.addEventListener("click", (e) => {
-      e.preventDefault();
-      nextChannel();
-    });
+    prevChBtn.addEventListener("click", prevChannel);
+    nextChBtn.addEventListener("click", nextChannel);
 
     topNavLinks.addEventListener("click", (e) => {
       const link = e.target.closest("a[data-cat]");
