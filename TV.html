@@ -4,6 +4,8 @@
   <meta charset="UTF-8">
   <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover">
   <title>RCC TV</title>
+  <link rel="preconnect" href="https://cdn.jsdelivr.net" crossorigin>
+  <link rel="preconnect" href="https://script.google.com" crossorigin>
   <script src="https://cdn.jsdelivr.net/npm/hls.js@latest"></script>
   <style>
     * { box-sizing: border-box; margin: 0; padding: 0; }
@@ -590,6 +592,7 @@
       overflow-y: auto;
       scroll-behavior: auto;
       padding: 2px;
+      contain: layout style;
     }
     .empty-cat-msg {
       grid-column: 1 / -1;
@@ -616,6 +619,8 @@
       min-height: 84px;
       overflow: hidden;
       min-width: 0;
+      content-visibility: auto;
+      contain-intrinsic-size: 108px 84px;
     }
     .tile-btn:hover, .tile-btn:focus {
       border-color: #38bdf8;
@@ -823,11 +828,14 @@
     // এখানে আপনার Google Apps Script Web App URL (https://script.google.com/macros/s/.../exec) বসান:
     const GAS_WEB_APP_URL = "https://script.google.com/macros/s/AKfycbyKjWZd9Vdeky_48EZIVlEAiV93qjZNYrv3xhHXotlOqozcB6FOCTnTBw8hJae650C85g/exec";
 
-    // Google Sheet অটো রিফ্রেশ সময় (মিলিসেকেন্ডে; ডিফল্ট ৩০ সেকেন্ড):
-    const SHEET_SYNC_INTERVAL_MS = 30000;
+    // Google Sheet অটো রিফ্রেশ সময় (হালকা রাখতে ডিফল্ট ৬০ সেকেন্ড):
+    const SHEET_SYNC_INTERVAL_MS = 60000;
 
     // স্ক্রিনে লেখা কতক্ষণ পরপর আসবে (১৫ মিনিট = 900000 ms):
     const TICKER_INTERVAL_MS = 15 * 60 * 1000;
+
+    // রিমোট দিয়ে নম্বর টেপার পর OK/Enter ছাড়াই স্বয়ংক্রিয়ভাবে চ্যানেল ধরার সময় (ms):
+    const NUMBER_SEARCH_DELAY_MS = 1500;
 
     // .m3u TV Link URL দিন (একটি লিংক বা একাধিক লিংক অ্যারে আকারে দিতে পারেন):
     const DEFAULT_M3U_URL = "";
@@ -1162,6 +1170,7 @@
 
     let activeCategory = "All";
     let currentIndex = 0;
+    let activeTileEl = null;
     let activePlayingUrl = "";
     let isEmbedMode = false;
     let userPaused = false;
@@ -1900,11 +1909,11 @@
       }
     }, { passive: false });
 
-    function showOsd(text) {
+    function showOsd(text, durationMs = 2000) {
       tvOsd.textContent = text;
       tvOsd.classList.add("show");
       if (osdTimer) clearTimeout(osdTimer);
-      osdTimer = setTimeout(() => tvOsd.classList.remove("show"), 2200);
+      osdTimer = setTimeout(() => tvOsd.classList.remove("show"), durationMs);
     }
 
     function createAutoBadge(channel) {
@@ -1995,15 +2004,18 @@
     });
 
     function highlightActiveTile() {
-      const tiles = logoGrid.querySelectorAll(".tile-btn");
-      tiles.forEach(tile => {
-        const idx = Number(tile.dataset.globalIndex);
-        const isActive = idx === currentIndex;
-        tile.classList.toggle("active", isActive);
-        if (isActive && !isFullscreenActive() && !isAnyPipActive() && window.innerWidth > 960) {
-          tile.scrollIntoView({ block: "nearest", behavior: "auto" });
+      if (activeTileEl) {
+        activeTileEl.classList.remove("active");
+        activeTileEl = null;
+      }
+      const nextTile = logoGrid.querySelector(`.tile-btn[data-global-index="${currentIndex}"]`);
+      if (nextTile) {
+        nextTile.classList.add("active");
+        activeTileEl = nextTile;
+        if (!isFullscreenActive() && !isAnyPipActive() && window.innerWidth > 960) {
+          nextTile.scrollIntoView({ block: "nearest", behavior: "auto" });
         }
-      });
+      }
     }
 
     async function playChannelByIndex(index, isInitialAutoplay = false) {
@@ -2078,16 +2090,16 @@
           lowLatencyMode: false,
           startLevel: -1,
           capLevelToPlayerSize: false,
-          maxBufferLength: 20,
-          maxMaxBufferLength: 40,
-          maxBufferSize: 40 * 1000 * 1000,
-          backBufferLength: 10,
-          fragLoadingTimeOut: 10000,
-          manifestLoadingTimeOut: 10000,
-          levelLoadingTimeOut: 10000,
-          abrEwmaDefaultEstimate: 2500000,
-          abrBandWidthFactor: 0.92,
-          abrBandWidthUpFactor: 0.85,
+          maxBufferLength: 12,
+          maxMaxBufferLength: 24,
+          maxBufferSize: 24 * 1000 * 1000,
+          backBufferLength: 6,
+          fragLoadingTimeOut: 8000,
+          manifestLoadingTimeOut: 8000,
+          levelLoadingTimeOut: 8000,
+          abrEwmaDefaultEstimate: 3000000,
+          abrBandWidthFactor: 0.95,
+          abrBandWidthUpFactor: 0.95,
           abrMaxWithRealBitrate: true
         });
         hls = instance;
@@ -2194,6 +2206,7 @@
     function renderCategoryTabs() {
       catTabs.innerHTML = "";
       const cats = getCategoryList();
+      const frag = document.createDocumentFragment();
       cats.forEach(cat => {
         const btn = document.createElement("button");
         btn.type = "button";
@@ -2202,12 +2215,14 @@
         btn.className = "cat-btn" + (isActive ? " active" : "");
         btn.textContent = cat;
         btn.addEventListener("click", () => setActiveCategory(cat));
-        catTabs.appendChild(btn);
+        frag.appendChild(btn);
       });
+      catTabs.appendChild(frag);
     }
 
     function renderGrid() {
       logoGrid.innerHTML = "";
+      activeTileEl = null;
       const listToShow = getOrderedChannelEntries();
       catCountLabel.textContent = `${activeCategory}: ${listToShow.length}`;
 
@@ -2224,8 +2239,10 @@
         const tile = document.createElement("button");
         tile.type = "button";
         tile.tabIndex = 0;
-        tile.className = "tile-btn" + (idx === currentIndex ? " active" : "");
+        const isCurrent = idx === currentIndex;
+        tile.className = "tile-btn" + (isCurrent ? " active" : "");
         tile.dataset.globalIndex = String(idx);
+        if (isCurrent) activeTileEl = tile;
 
         const numTag = document.createElement("span");
         numTag.className = "tile-num";
@@ -2248,6 +2265,24 @@
         frag.appendChild(tile);
       });
       logoGrid.appendChild(frag);
+    }
+
+    function commitDigitSearchNow() {
+      if (digitTimer) {
+        clearTimeout(digitTimer);
+        digitTimer = null;
+      }
+      if (!digitBuffer) return;
+      const targetNum = parseInt(digitBuffer, 10);
+      digitBuffer = "";
+      if (targetNum >= 1 && targetNum <= CHANNELS.length) {
+        playChannelByIndex(targetNum - 1, false);
+        if (popupPipActive) {
+          try { videoFrame.focus({ preventScroll: true }); } catch (_e) {}
+        }
+      } else {
+        showOsd("চ্যানেল নম্বর পাওয়া যায়নি");
+      }
     }
 
     function isChannelUpKey(key, code) {
@@ -2312,6 +2347,14 @@
         code === 461 ||
         code === 10009
       ) {
+        if (digitBuffer) {
+          e.preventDefault();
+          e.stopPropagation();
+          if (digitTimer) { clearTimeout(digitTimer); digitTimer = null; }
+          digitBuffer = "";
+          tvOsd.classList.remove("show");
+          return;
+        }
         if (inFs) {
           e.preventDefault();
           e.stopPropagation();
@@ -2386,20 +2429,11 @@
         e.preventDefault();
         e.stopPropagation();
         digitBuffer += digitChar;
-        showOsd(`CH ${digitBuffer}`);
+        const previewCh = CHANNELS[parseInt(digitBuffer, 10) - 1];
+        const previewLabel = previewCh ? `CH ${digitBuffer} - ${previewCh.name}` : `CH ${digitBuffer}...`;
+        showOsd(previewLabel, NUMBER_SEARCH_DELAY_MS + 600);
         if (digitTimer) clearTimeout(digitTimer);
-        digitTimer = setTimeout(() => {
-          const targetNum = parseInt(digitBuffer, 10);
-          digitBuffer = "";
-          if (targetNum >= 1 && targetNum <= CHANNELS.length) {
-            playChannelByIndex(targetNum - 1, false);
-            if (popupPipActive) {
-              try { videoFrame.focus({ preventScroll: true }); } catch (_e) {}
-            }
-          } else {
-            showOsd("চ্যানেল নম্বর পাওয়া যায়নি");
-          }
-        }, 900);
+        digitTimer = setTimeout(commitDigitSearchNow, NUMBER_SEARCH_DELAY_MS);
       }
     }
 
