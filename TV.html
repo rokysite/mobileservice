@@ -6,7 +6,7 @@
   <title>RCC TV</title>
   <script src="https://cdn.jsdelivr.net/npm/hls.js@latest"></script>
   <style>
-- { box-sizing: border-box; margin: 0; padding: 0; }
+    * { box-sizing: border-box; margin: 0; padding: 0; }
     html, body {
       max-width: 100%;
       overflow-x: hidden;
@@ -212,7 +212,7 @@
       display: flex;
     }
 
-    /* Fullscreen & Always-On-Top Clean Floating Popup PiP Container */
+    /* Fullscreen & Always-On-Top Clean Floating Popup PiP Container (No Title / Address Bar) */
     .video-frame {
       background: #000;
       position: relative;
@@ -1191,11 +1191,7 @@
     }
 
     function isAnyPipActive() {
-      return Boolean(
-        popupPipActive ||
-        nativeVideoPipActive ||
-        document.pictureInPictureElement
-      );
+      return Boolean(popupPipActive || nativeVideoPipActive || document.pictureInPictureElement);
     }
 
     function keepPipAlwaysOnTop() {
@@ -1265,7 +1261,7 @@
       if (popupPipActive && !nativeVideoPipActive) keepPipAlwaysOnTop();
     }, true);
 
-    async function ensurePipStaysOnTopWhenLeavingPage() {
+    async function ensurePipStaysOnTopOnLeave() {
       if (!popupPipActive) return;
       if (
         !isEmbedMode &&
@@ -1291,7 +1287,7 @@
 
     document.addEventListener("visibilitychange", () => {
       if (document.hidden && popupPipActive) {
-        ensurePipStaysOnTopWhenLeavingPage();
+        ensurePipStaysOnTopOnLeave();
       } else if (!document.hidden && popupPipActive && !nativeVideoPipActive && !document.pictureInPictureElement) {
         keepPipAlwaysOnTop();
       }
@@ -1299,7 +1295,7 @@
 
     window.addEventListener("pagehide", () => {
       if (popupPipActive) {
-        ensurePipStaysOnTopWhenLeavingPage();
+        ensurePipStaysOnTopOnLeave();
       }
     });
 
@@ -1321,25 +1317,6 @@
       if (isFullscreenActive()) {
         exitFrameFullscreen();
       }
-
-      if (
-        !isEmbedMode &&
-        video.requestPictureInPicture &&
-        document.pictureInPictureEnabled &&
-        !video.disablePictureInPicture
-      ) {
-        try {
-          if (video.paused && video.src) {
-            await video.play().catch(() => {});
-          }
-          await video.requestPictureInPicture();
-          popupPipActive = true;
-          nativeVideoPipActive = true;
-          syncPipUI();
-          return;
-        } catch (_vidPipErr) {}
-      }
-
       popupPipActive = true;
       nativeVideoPipActive = false;
       syncPipUI();
@@ -1665,7 +1642,7 @@
             continue;
           }
 
-          const itemUrl = pickField(item, ["url", "link", "stream", "stream_url", "video_url", "youtube", "yt_url", "facebook", "fb_url", "m3u"]);
+          const itemUrl = pickField(item, ["url", "link", "stream", "stream_url", "video_url", "youtube", "yt_url", "m3u"]);
           const itemName = pickField(item, ["name", "title", "channel", "channel_name", "label"]);
           const itemCat = normalizeCategoryLabel(pickField(item, ["category", "group", "group_title", "cat", "type"]) || "Bangla");
           const itemLogo = pickField(item, ["logo", "tvg_logo", "tvg-logo", "icon", "image", "img"]);
