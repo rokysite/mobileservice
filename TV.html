@@ -6,7 +6,7 @@
   <title>RCC TV</title>
   <script src="https://cdn.jsdelivr.net/npm/hls.js@latest"></script>
   <style>
-    * { box-sizing: border-box; margin: 0; padding: 0; }
+    *, *::before, *::after { box-sizing: border-box; margin: 0; padding: 0; }
     html, body {
       max-width: 100%;
       overflow-x: hidden;
@@ -212,7 +212,7 @@
       display: flex;
     }
 
-    /* Fullscreen & Always-On-Top Clean Floating Popup PiP Container (No Title / Address Bar) */
+    /* Fullscreen & Always-On-Top Clean Floating Popup PiP Container */
     .video-frame {
       background: #000;
       position: relative;
@@ -241,11 +241,11 @@
       max-width: 96vw;
       max-height: 88vh;
       aspect-ratio: auto !important;
-      border: none !important;
+      border: 1px solid rgba(255, 255, 255, 0.16) !important;
       outline: none !important;
       outline-offset: 0 !important;
-      border-radius: 0 !important;
-      box-shadow: 0 6px 24px rgba(0, 0, 0, 0.65) !important;
+      border-radius: 14px !important;
+      box-shadow: 0 8px 26px rgba(0, 0, 0, 0.72) !important;
       touch-action: none;
       user-select: none;
       z-index: 2147483647 !important;
@@ -724,7 +724,7 @@
       <div class="video-frame" id="videoFrame" tabindex="0" role="region" aria-label="TV Player">
         <button type="button" class="pip-close-btn" id="pipCloseBtn" title="মূল পেজে ফিরুন" tabindex="0">✕</button>
         <div class="tv-osd" id="tvOsd">01 - Channel</div>
-        <video id="video" autoplay playsinline webkit-playsinline preload="metadata" tabindex="-1"></video>
+        <video id="video" autoplay playsinline webkit-playsinline preload="auto" tabindex="-1"></video>
         <iframe
           id="embedFrame"
           class="embed-frame"
@@ -798,11 +798,76 @@
       "sintel": { code: "HD", bg: "#7e22ce", sub: "STREAM" }
     };
     const PALETTE = ["#1e3a8a", "#991b1b", "#065f46", "#92400e", "#5b21b6", "#075985", "#9d174d", "#115e59"];
+    const CACHE_STORAGE_KEY = "rcc_tv_channels_cache_v1";
+    const m3uFetchCache = new Map();
+
+    // অ্যাপের নিজ উইন্ডো / WebView / iframe কাস্টমাইজ ডিটেকশন
+    function detectHostAppContext() {
+      let inIframe = false;
+      try { inIframe = window.self !== window.top; } catch (_e) { inIframe = true; }
+      const ua = String(navigator.userAgent || "");
+      const hasBridge = Boolean(
+        window.AndroidInterface ||
+        window.ReactNativeWebView ||
+        window.webkit?.messageHandlers ||
+        window.AppBridge
+      );
+      return {
+        isEmbeddedApp: Boolean(inIframe || hasBridge || /wv\)|RCCApp|WebView/i.test(ua)),
+        inIframe,
+        hasBridge
+      };
+    }
+
+    const APP_HOST_CTX = detectHostAppContext();
+    let customAppConfig = {};
+
+    function emitToHostApp(eventName, payload = {}) {
+      try {
+        const msg = { source: "RCC_TV_APP", event: eventName, payload };
+        if (window.parent && window.parent !== window) {
+          window.parent.postMessage(msg, "*");
+        }
+        if (window.AndroidInterface && typeof window.AndroidInterface.onRccTvEvent === "function") {
+          window.AndroidInterface.onRccTvEvent(JSON.stringify(msg));
+        }
+        if (window.ReactNativeWebView && typeof window.ReactNativeWebView.postMessage === "function") {
+          window.ReactNativeWebView.postMessage(JSON.stringify(msg));
+        }
+      } catch (_e) {}
+    }
 
     let CHANNELS = [];
     let listSequenceCounter = 0;
     let lastSheetSignature = "";
     let sheetSyncTimer = null;
+
+    function buildChannelsSignature(list) {
+      return list.map(c => `${c.name}|${c.category}|${c.logo}|${c.url}`).join("||");
+    }
+
+    function readCachedChannels() {
+      try {
+        const raw = localStorage.getItem(CACHE_STORAGE_KEY);
+        if (!raw) return null;
+        const parsed = JSON.parse(raw);
+        if (parsed && Array.isArray(parsed.channels) && parsed.channels.length) {
+          return parsed;
+        }
+      } catch (_e) {}
+      return null;
+    }
+
+    function writeCachedChannels(list, signature) {
+      try {
+        if (!Array.isArray(list) || !list.length) return;
+        localStorage.setItem(CACHE_STORAGE_KEY, JSON.stringify({
+          channels: list,
+          signature: signature || buildChannelsSignature(list),
+          savedAt: Date.now()
+        }));
+      } catch (_e) {}
+    }
 
     function isM3uPlaylistUrl(rawUrl) {
       const u = (rawUrl || "").trim();
@@ -833,7 +898,7 @@
       if (lower.includes("entertain") || lower.includes("movie") || lower.includes("music") || lower.includes("series")) {
         return "Entertainment";
       }
-      if (lower.includes("RCC")) return "RCC";
+      if (lower.includes("rcc")) return "RCC";
       if (lower.includes("bangla") || lower.includes("general")) return "Bangla";
       return first;
     }
@@ -908,11 +973,32 @@
     async function fetchSingleM3uList(m3uUrl, listOrder) {
       const url = (m3uUrl || "").trim();
       if (!url) return [];
+      const cached = m3uFetchCache.get(url);
+      if (cached) {
+        return cached.map((item, idx) => ({
+          ...item,
+          id: `L${listOrder}-CH-${idx + 1}`,
+          listOrder
+        }));
+      }
       try {
-        const res = await fetch(url, { method: "GET", mode: "cors", redirect: "follow", cache: "no-store" });
+        const controller = typeof AbortController !== "undefined" ? new AbortController() : null;
+        const timer = controller ? setTimeout(() => controller.abort(), 6000) : null;
+        const res = await fetch(url, {
+          method: "GET",
+          mode: "cors",
+          redirect: "follow",
+          cache: "default",
+          signal: controller ? controller.signal : undefined
+        });
+        if (timer) clearTimeout(timer);
         if (!res.ok) return [];
         const text = await res.text();
-        return parseM3uPlaylist(text, listOrder);
+        const parsed = parseM3uPlaylist(text, listOrder);
+        if (parsed.length) {
+          m3uFetchCache.set(url, parsed);
+        }
+        return parsed;
       } catch (_e) {
         return [];
       }
@@ -925,13 +1011,14 @@
 
       if (!urls.length) return;
 
+      const orders = urls.map(() => ++listSequenceCounter);
+      const results = await Promise.all(
+        urls.map((u, idx) => fetchSingleM3uList(u, orders[idx]))
+      );
       const combined = [];
-      for (let i = 0; i < urls.length; i++) {
-        const items = await fetchSingleM3uList(urls[i], ++listSequenceCounter);
-        if (items.length) {
-          combined.push(...items);
-        }
-      }
+      results.forEach(items => {
+        if (items.length) combined.push(...items);
+      });
 
       if (combined.length) {
         CHANNELS = combined;
@@ -1095,6 +1182,8 @@
     const nextChBtn = document.getElementById("nextChBtn");
     const topNavLinks = document.getElementById("topNavLinks");
 
+    try { video.disablePictureInPicture = false; } catch (_e) {}
+
     let activeCategory = "All";
     let currentIndex = 0;
     let activeTileEl = null;
@@ -1115,6 +1204,7 @@
     let manualTickerOverride = null;
     let tickerRepeatTimer = null;
     let activeTickerText = "";
+    let pipTopGuardRafId = null;
 
     function resolveTickerTextForChannel(channelNumber) {
       if (manualTickerOverride !== null) {
@@ -1196,16 +1286,46 @@
 
     function keepPipAlwaysOnTop() {
       if (!popupPipActive || nativeVideoPipActive || document.pictureInPictureElement) return;
-      if (videoFrame.parentNode !== document.body) {
+      if (!document.body.contains(videoFrame) || videoFrame.parentNode !== document.body) {
         document.body.appendChild(videoFrame);
       } else if (document.body.lastElementChild !== videoFrame) {
         document.body.appendChild(videoFrame);
       }
-      videoFrame.classList.add("popup-pip-active");
-      videoFrame.style.setProperty("display", "block", "important");
-      videoFrame.style.setProperty("visibility", "visible", "important");
-      videoFrame.style.setProperty("opacity", "1", "important");
-      videoFrame.style.setProperty("z-index", "2147483647", "important");
+      if (!videoFrame.classList.contains("popup-pip-active")) {
+        videoFrame.classList.add("popup-pip-active");
+      }
+      if (videoFrame.style.display !== "block") {
+        videoFrame.style.setProperty("display", "block", "important");
+      }
+      if (videoFrame.style.visibility !== "visible") {
+        videoFrame.style.setProperty("visibility", "visible", "important");
+      }
+      if (videoFrame.style.opacity !== "1") {
+        videoFrame.style.setProperty("opacity", "1", "important");
+      }
+      if (videoFrame.style.zIndex !== "2147483647") {
+        videoFrame.style.setProperty("z-index", "2147483647", "important");
+      }
+    }
+
+    function startPipTopGuardLoop() {
+      if (pipTopGuardRafId !== null) return;
+      const tick = () => {
+        if (!popupPipActive || nativeVideoPipActive || document.pictureInPictureElement) {
+          pipTopGuardRafId = null;
+          return;
+        }
+        keepPipAlwaysOnTop();
+        pipTopGuardRafId = requestAnimationFrame(tick);
+      };
+      pipTopGuardRafId = requestAnimationFrame(tick);
+    }
+
+    function stopPipTopGuardLoop() {
+      if (pipTopGuardRafId !== null) {
+        cancelAnimationFrame(pipTopGuardRafId);
+        pipTopGuardRafId = null;
+      }
     }
 
     function syncPipUI() {
@@ -1219,6 +1339,7 @@
       pipPlaceholder.classList.toggle("show", anyPip);
 
       if (!showFloatingPopup) {
+        stopPipTopGuardLoop();
         const playerCard = document.getElementById("playerCard");
         if (playerCard && videoFrame.parentNode !== playerCard) {
           playerCard.appendChild(videoFrame);
@@ -1236,6 +1357,7 @@
         videoFrame.style.cursor = "";
       } else {
         keepPipAlwaysOnTop();
+        startPipTopGuardLoop();
       }
     }
 
@@ -1266,12 +1388,12 @@
       if (
         !isEmbedMode &&
         !document.pictureInPictureElement &&
-        video.requestPictureInPicture &&
+        typeof video.requestPictureInPicture === "function" &&
         document.pictureInPictureEnabled &&
         !video.disablePictureInPicture
       ) {
         try {
-          if (video.paused && video.src) {
+          if (video.paused && (video.src || hls)) {
             await video.play().catch(() => {});
           }
           await video.requestPictureInPicture();
@@ -1290,6 +1412,7 @@
         ensurePipStaysOnTopOnLeave();
       } else if (!document.hidden && popupPipActive && !nativeVideoPipActive && !document.pictureInPictureElement) {
         keepPipAlwaysOnTop();
+        startPipTopGuardLoop();
       }
     });
 
@@ -1317,15 +1440,39 @@
       if (isFullscreenActive()) {
         exitFrameFullscreen();
       }
+      // অ্যাপের নিজ উইন্ডোতে চললে এবং ন্যাটিভ PiP সাপোর্ট থাকলে আগে ন্যাটিভ PiP চেষ্টা করা হয় যাতে অ্যাড্রেস/উইন্ডো বার না আসে
+      if (
+        APP_HOST_CTX.isEmbeddedApp &&
+        !isEmbedMode &&
+        !document.pictureInPictureElement &&
+        typeof video.requestPictureInPicture === "function" &&
+        document.pictureInPictureEnabled &&
+        !video.disablePictureInPicture
+      ) {
+        try {
+          if (video.paused && (video.src || hls)) {
+            await video.play().catch(() => {});
+          }
+          await video.requestPictureInPicture();
+          nativeVideoPipActive = true;
+          popupPipActive = true;
+          syncPipUI();
+          emitToHostApp("pipStateChanged", { active: true, mode: "native" });
+          return;
+        } catch (_e) {}
+      }
+
       popupPipActive = true;
       nativeVideoPipActive = false;
       syncPipUI();
+      emitToHostApp("pipStateChanged", { active: true, mode: "popup" });
       try { videoFrame.focus({ preventScroll: true }); } catch (_e) {}
     }
 
     async function closePopupPipToMainPage() {
       popupPipActive = false;
       nativeVideoPipActive = false;
+      stopPipTopGuardLoop();
       if (document.pictureInPictureElement && typeof document.exitPictureInPicture === "function") {
         try { await document.exitPictureInPicture(); } catch (_e) {}
       }
@@ -1334,7 +1481,8 @@
         playerCard.appendChild(videoFrame);
       }
       syncPipUI();
-      if (!isEmbedMode && !userPaused && video.paused && video.src) {
+      emitToHostApp("pipStateChanged", { active: false });
+      if (!isEmbedMode && !userPaused && video.paused && (video.src || hls)) {
         video.play().catch(() => {});
       }
       try { videoFrame.scrollIntoView({ block: "nearest", behavior: "auto" }); } catch (_e) {}
@@ -1349,6 +1497,7 @@
       nativeVideoPipActive = true;
       popupPipActive = true;
       syncPipUI();
+      emitToHostApp("pipStateChanged", { active: true, mode: "native" });
     });
 
     video.addEventListener("leavepictureinpicture", () => {
@@ -1359,11 +1508,13 @@
       }
       nativeVideoPipActive = false;
       popupPipActive = false;
+      stopPipTopGuardLoop();
       const playerCard = document.getElementById("playerCard");
       if (playerCard && videoFrame.parentNode !== playerCard) {
         playerCard.appendChild(videoFrame);
       }
       syncPipUI();
+      emitToHostApp("pipStateChanged", { active: false });
       try { videoFrame.scrollIntoView({ block: "nearest", behavior: "auto" }); } catch (_e) {}
     });
 
@@ -1552,6 +1703,7 @@
       }
       syncControlButtonsUI();
       showOsd(video.muted ? "MUTED" : "UNMUTED");
+      emitToHostApp("muteChanged", { muted: video.muted });
     }
 
     function extractSheetRows(data) {
@@ -1586,10 +1738,6 @@
       return "";
     }
 
-    function buildChannelsSignature(list) {
-      return list.map(c => `${c.name}|${c.category}|${c.logo}|${c.url}`).join("||");
-    }
-
     function stopPlayerCompletely(statusMessage) {
       switchSeq++;
       cleanupPlayer();
@@ -1606,12 +1754,16 @@
       const url = (GAS_WEB_APP_URL || "").trim();
       if (!url || url.indexOf("https://script.google.com/macros/s/") !== 0) return;
       try {
+        const controller = typeof AbortController !== "undefined" ? new AbortController() : null;
+        const timer = controller ? setTimeout(() => controller.abort(), 8000) : null;
         const res = await fetch(url + "?action=getChannels&_t=" + Date.now(), {
           method: "GET",
           mode: "cors",
           redirect: "follow",
-          cache: "no-store"
+          cache: "no-store",
+          signal: controller ? controller.signal : undefined
         });
+        if (timer) clearTimeout(timer);
         const text = await res.text();
         let data = null;
         try {
@@ -1623,6 +1775,7 @@
         const rawRows = extractSheetRows(data);
         const orderedList = [];
         let currentSeq = ++listSequenceCounter;
+        const m3uJobs = [];
 
         for (let i = 0; i < rawRows.length; i++) {
           const item = rawRows[i];
@@ -1651,12 +1804,18 @@
           if (!itemUrl) continue;
 
           if (isM3uPlaylistUrl(itemUrl)) {
+            const placeholderIdx = orderedList.length;
             const playlistOrder = ++listSequenceCounter;
             currentSeq = playlistOrder;
-            const parsed = await fetchSingleM3uList(itemUrl, playlistOrder);
-            if (parsed.length) {
-              parsed.forEach(p => orderedList.push(p));
-            }
+            orderedList.push({
+              id: itemId || `L${playlistOrder}-M3U-${placeholderIdx + 1}`,
+              name: itemName || "Playlist",
+              category: itemCat,
+              logo: itemLogo,
+              url: itemUrl,
+              listOrder: playlistOrder
+            });
+            m3uJobs.push({ placeholderIdx, itemUrl, playlistOrder });
           } else {
             orderedList.push({
               id: itemId || `L${currentSeq}-CH-${orderedList.length + 1}`,
@@ -1669,14 +1828,31 @@
           }
         }
 
+        if (m3uJobs.length) {
+          const parsedPlaylists = await Promise.all(
+            m3uJobs.map(job => fetchSingleM3uList(job.itemUrl, job.playlistOrder))
+          );
+          let offset = 0;
+          m3uJobs.forEach((job, jIdx) => {
+            const parsed = parsedPlaylists[jIdx] || [];
+            if (parsed.length) {
+              const insertAt = job.placeholderIdx + offset;
+              orderedList.splice(insertAt, 1, ...parsed);
+              offset += parsed.length - 1;
+            }
+          });
+        }
+
         const newSig = buildChannelsSignature(orderedList);
         if (isBackgroundSync && newSig === lastSheetSignature) {
           return;
         }
+        const hadChannelsAlready = CHANNELS.length > 0;
         lastSheetSignature = newSig;
 
         const prevUrl = activePlayingUrl;
         CHANNELS = orderedList;
+        writeCachedChannels(orderedList, newSig);
 
         const cats = getCategoryList();
         if (!cats.some(c => c.toLowerCase() === activeCategory.toLowerCase())) {
@@ -1694,7 +1870,7 @@
           return;
         }
 
-        if (!isBackgroundSync) {
+        if (!isBackgroundSync && !hadChannelsAlready) {
           playChannelByIndex(0, true);
           return;
         }
@@ -1710,11 +1886,13 @@
           nowPlaying.textContent = CHANNELS[currentIndex].name || "TV Channel";
           updateTopLogo(CHANNELS[currentIndex]);
           highlightActiveTile();
-        } else {
+        } else if (hadChannelsAlready) {
           stopPlayerCompletely("চ্যানেল রিমুভ/পরিবর্তন হয়েছে");
           showOsd("চ্যানেল আপডেট হয়েছে");
           const fallbackIdx = Math.min(currentIndex, CHANNELS.length - 1);
           playChannelByIndex(fallbackIdx, true);
+        } else {
+          playChannelByIndex(0, true);
         }
       } catch (_e) {}
     }
@@ -1869,6 +2047,7 @@
       const active = isFullscreenActive();
       document.body.classList.toggle("is-tv-fullscreen", active);
       fsBtn.textContent = active ? "🗗" : "⛶";
+      emitToHostApp("fullscreenChanged", { active });
       if (!active) {
         if (window.location.hash === "#tvfs") {
           history.replaceState(null, "", window.location.pathname + window.location.search);
@@ -1994,7 +2173,7 @@
             if (instance) instance.startLoad();
           } catch (_e) {}
         }
-      }, 3000);
+      }, 2000);
     }
 
     video.addEventListener("waiting", () => {
@@ -2040,6 +2219,12 @@
       showOsd(`${chNumStr} - ${channel.name || "TV Channel"}`);
       highlightActiveTile();
       keepPipAlwaysOnTop();
+      emitToHostApp("channelChanged", {
+        index: currentIndex,
+        number: currentIndex + 1,
+        name: channel.name || "TV Channel",
+        category: channel.category || "Bangla"
+      });
 
       cleanupPlayer();
       if (!streamUrl) {
@@ -2090,16 +2275,16 @@
           lowLatencyMode: false,
           startLevel: -1,
           capLevelToPlayerSize: false,
-          maxBufferLength: 6,
-          maxMaxBufferLength: 14,
-          maxBufferSize: 16 * 1000 * 1000,
-          backBufferLength: 4,
-          fragLoadingTimeOut: 6000,
-          manifestLoadingTimeOut: 6000,
-          levelLoadingTimeOut: 6000,
-          abrEwmaDefaultEstimate: 2500000,
-          abrBandWidthFactor: 0.9,
-          abrBandWidthUpFactor: 0.85
+          maxBufferLength: 3,
+          maxMaxBufferLength: 10,
+          maxBufferSize: 12 * 1000 * 1000,
+          backBufferLength: 3,
+          fragLoadingTimeOut: 4000,
+          manifestLoadingTimeOut: 4000,
+          levelLoadingTimeOut: 4000,
+          abrEwmaDefaultEstimate: 3500000,
+          abrBandWidthFactor: 0.92,
+          abrBandWidthUpFactor: 0.9
         });
         hls = instance;
         armStallGuard(seq, instance);
@@ -2194,6 +2379,7 @@
       });
       renderCategoryTabs();
       renderGrid();
+      emitToHostApp("categoryChanged", { category: activeCategory });
     }
 
     function renderCategoryTabs() {
@@ -2463,20 +2649,148 @@
       });
     }
 
+    // অ্যাপের নিজ উইন্ডো থেকে কাস্টমাইজেশন ও কন্ট্রোল প্রয়োগের ফাংশন
+    function applyAppCustomization(opts = {}) {
+      if (!opts || typeof opts !== "object") return;
+      customAppConfig = { ...customAppConfig, ...opts };
+
+      if (typeof opts.hideTopNav === "boolean") {
+        document.querySelector(".topnav").style.display = opts.hideTopNav ? "none" : "";
+      }
+      if (typeof opts.hideChannels === "boolean") {
+        document.querySelector(".channels-card").style.display = opts.hideChannels ? "none" : "";
+      }
+      if (typeof opts.hideHeader === "boolean") {
+        document.querySelector(".player-header").style.display = opts.hideHeader ? "none" : "";
+      }
+      if (typeof opts.accentColor === "string" && opts.accentColor.trim()) {
+        document.documentElement.style.setProperty("--rcc-accent", opts.accentColor.trim());
+      }
+      if (typeof opts.category === "string" && opts.category.trim()) {
+        setActiveCategory(opts.category.trim());
+      }
+      if (Number(opts.channel) > 0 && CHANNELS.length) {
+        playChannelByIndex(Number(opts.channel) - 1, false);
+      }
+      if (opts.ticker !== undefined) {
+        applyTickerText(opts.ticker);
+      }
+      if (typeof opts.muted === "boolean" && !isEmbedMode) {
+        video.muted = opts.muted;
+        syncControlButtonsUI();
+      }
+      if (typeof opts.pip === "boolean") {
+        if (opts.pip) openPopupPip();
+        else closePopupPipToMainPage();
+      }
+      if (typeof opts.fullscreen === "boolean") {
+        if (opts.fullscreen) enterFrameFullscreen();
+        else exitFrameFullscreen();
+      }
+    }
+
+    // URL Query / Hash থেকে অ্যাপের কাস্টম প্যারামিটার পড়া
+    function applyUrlAppParams() {
+      try {
+        const params = new URLSearchParams(window.location.search || "");
+        const hashStr = String(window.location.hash || "").replace(/^#/, "");
+        const hashParams = hashStr.includes("=") ? new URLSearchParams(hashStr) : new URLSearchParams();
+        const getVal = (k) => params.get(k) ?? hashParams.get(k);
+
+        const cat = getVal("cat") || getVal("category");
+        const ch = getVal("ch") || getVal("channel");
+        const ticker = getVal("ticker");
+        const hideNav = getVal("hideNav");
+        const hideList = getVal("hideList");
+        const pip = getVal("pip");
+        const fs = getVal("fs") || getVal("fullscreen");
+
+        const initOpts = {};
+        if (cat) initOpts.category = cat;
+        if (ch && /^\d+$/.test(ch)) initOpts.channel = parseInt(ch, 10);
+        if (ticker !== null && ticker !== undefined) initOpts.ticker = ticker;
+        if (hideNav === "1" || hideNav === "true") initOpts.hideTopNav = true;
+        if (hideList === "1" || hideList === "true") initOpts.hideChannels = true;
+        if (pip === "1" || pip === "true") initOpts.pip = true;
+        if (fs === "1" || fs === "true") initOpts.fullscreen = true;
+
+        if (Object.keys(initOpts).length) {
+          applyAppCustomization(initOpts);
+        }
+      } catch (_e) {}
+    }
+
+    // বাইরে/অ্যাপের উইন্ডো থেকে postMessage কমান্ড গ্রহণ
+    window.addEventListener("message", (event) => {
+      const data = event && event.data;
+      if (!data || typeof data !== "object") return;
+      if (data.source === "RCC_TV_APP") return;
+
+      if (data.type === "RCC_TV_CUSTOMIZE" || data.action === "customize") {
+        applyAppCustomization(data.payload || data);
+      } else if (data.action === "nextChannel") {
+        nextChannel();
+      } else if (data.action === "prevChannel") {
+        prevChannel();
+      } else if (data.action === "playChannel" && Number(data.channel) > 0) {
+        playChannelByIndex(Number(data.channel) - 1, false);
+      } else if (data.action === "setCategory" && data.category) {
+        setActiveCategory(String(data.category));
+      } else if (data.action === "togglePip") {
+        togglePopupPip();
+      } else if (data.action === "toggleFullscreen") {
+        toggleFrameFullscreen();
+      } else if (data.action === "toggleMute") {
+        toggleMuteSound();
+      } else if (data.action === "setTicker") {
+        applyTickerText(data.text);
+      }
+    });
+
     window.RCC_TV_APP = {
       setSequentialChannels,
       loadM3uPlaylist,
       loadChannelsFromSheet,
-      setTickerText: applyTickerText
+      setTickerText: applyTickerText,
+      playChannel: (chNum) => playChannelByIndex(Number(chNum) - 1, false),
+      nextChannel,
+      prevChannel,
+      setCategory: setActiveCategory,
+      togglePip: togglePopupPip,
+      closePip: closePopupPipToMainPage,
+      toggleFullscreen: toggleFrameFullscreen,
+      toggleMute: toggleMuteSound,
+      customize: applyAppCustomization,
+      getState: () => ({
+        isEmbeddedApp: APP_HOST_CTX.isEmbeddedApp,
+        currentChannel: currentIndex + 1,
+        totalChannels: CHANNELS.length,
+        activeCategory,
+        isPipActive: isAnyPipActive(),
+        isFullscreen: isFullscreenActive(),
+        muted: Boolean(video.muted),
+        config: { ...customAppConfig }
+      })
     };
+
+    const initialCache = readCachedChannels();
+    if (initialCache && Array.isArray(initialCache.channels) && initialCache.channels.length) {
+      CHANNELS = normalizeSequentialList(initialCache.channels, ++listSequenceCounter);
+      lastSheetSignature = initialCache.signature || buildChannelsSignature(CHANNELS);
+    }
 
     applyTickerText();
     syncControlButtonsUI();
     renderCategoryTabs();
     renderGrid();
+    if (CHANNELS.length) {
+      playChannelByIndex(0, true);
+    }
+    applyUrlAppParams();
     loadM3uPlaylist(DEFAULT_M3U_URL);
-    loadChannelsFromSheet(false);
+    loadChannelsFromSheet(Boolean(CHANNELS.length));
     startSheetAutoSync();
+    emitToHostApp("ready", { isEmbeddedApp: APP_HOST_CTX.isEmbeddedApp });
   </script>
 </body>
 </html>
