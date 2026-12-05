@@ -1440,7 +1440,7 @@
       if (isFullscreenActive()) {
         exitFrameFullscreen();
       }
-      // অ্যাপের নিজ উইন্ডোতে চললে এবং ন্যাটিভ PiP সাপোর্ট থাকলে আগে ন্যাটিভ PiP চেষ্টা করা হয় যাতে অ্যাড্রেস/উইন্ডো বার না আসে
+      // অ্যাপের নিজ উইন্ডোতে চললে এবং ন্যাটিভ PiP সাপোর্ট থাকলে আগে ন্যাটিভ PiP চেষ্টা করা হয় যাতে অ্যাড্রেস/উইন্ডো বার না আসে
       if (
         APP_HOST_CTX.isEmbeddedApp &&
         !isEmbedMode &&
@@ -2514,6 +2514,7 @@
       const inFs = isFullscreenActive();
       const activeEl = e.target || document.activeElement;
       const activeTag = activeEl ? activeEl.tagName : "";
+      const isTvContext = document.documentElement.classList.contains("rcc-mode-tv");
 
       if (
         key === "Escape" ||
@@ -2592,6 +2593,17 @@
         }
       }
 
+      // স্মার্ট টিভি / টিভি বক্সে ডি-প্যাড বা এন্টার দিয়ে ফোকাস থাকা বাটন সক্রিয় করা
+      if (isTvContext && (key === "Enter" || code === 13 || code === 23 || code === 66)) {
+        const tvTarget = document.querySelector(".rcc-tv-focus") || (document.activeElement && document.activeElement !== document.body ? document.activeElement : null);
+        if (tvTarget && typeof tvTarget.click === "function") {
+          e.preventDefault();
+          e.stopPropagation();
+          tvTarget.click();
+          return;
+        }
+      }
+
       if (key === "AudioVolumeMute" || code === 181 || key === "m" || key === "M") {
         e.preventDefault();
         e.stopPropagation();
@@ -2649,7 +2661,7 @@
       });
     }
 
-    // অ্যাপের নিজ উইন্ডো থেকে কাস্টমাইজেশন ও কন্ট্রোল প্রয়োগের ফাংশন
+    // অ্যাপের নিজ উইন্ডো থেকে কাস্টমাইজেশন ও কন্ট্রোল প্রয়োগের ফাংশন
     function applyAppCustomization(opts = {}) {
       if (!opts || typeof opts !== "object") return;
       customAppConfig = { ...customAppConfig, ...opts };
@@ -2689,7 +2701,7 @@
       }
     }
 
-    // URL Query / Hash থেকে অ্যাপের কাস্টম প্যারামিটার পড়া
+    // URL Query / Hash থেকে অ্যাপের কাস্টম প্যারামিটার পড়া
     function applyUrlAppParams() {
       try {
         const params = new URLSearchParams(window.location.search || "");
