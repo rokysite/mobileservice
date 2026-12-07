@@ -17,9 +17,11 @@
     }
 
     /* Smart TV / D-Pad Focus Visibility */
-    :focus, :focus-visible {
+    :focus, :focus-visible, .rcc-tv-focus {
       outline: 3px solid #38bdf8 !important;
       outline-offset: 2px !important;
+      box-shadow: 0 0 0 3px rgba(56, 189, 248, 0.55) !important;
+      z-index: 5 !important;
     }
 
     /* Compact Top Bar */
@@ -73,7 +75,7 @@
       border-radius: 4px;
       font-weight: 700;
     }
-    .nav-links a:hover, .nav-links a.active, .nav-links a:focus {
+    .nav-links a:hover, .nav-links a.active, .nav-links a:focus, .nav-links a.rcc-tv-focus {
       color: #ffffff;
       background: #282d37;
     }
@@ -187,7 +189,7 @@
       font-weight: 700;
       cursor: pointer;
     }
-    .ch-nav-btn:hover, .ch-nav-btn:focus {
+    .ch-nav-btn:hover, .ch-nav-btn:focus, .ch-nav-btn.rcc-tv-focus {
       background: #e11d48;
       border-color: #e11d48;
     }
@@ -244,7 +246,7 @@
       border: 1px solid rgba(255, 255, 255, 0.16) !important;
       outline: none !important;
       outline-offset: 0 !important;
-      border-radius: 14px !important;
+      border-radius: 15px !important;
       box-shadow: 0 8px 26px rgba(0, 0, 0, 0.72) !important;
       touch-action: none;
       user-select: none;
@@ -322,7 +324,7 @@
       max-width: none !important;
       max-height: none !important;
       aspect-ratio: auto !important;
-      border-radius: 0 !important;
+      border-radius: 1 !important;
       margin: 0 !important;
       padding: 0 !important;
       background: #000 !important;
@@ -404,7 +406,7 @@
       gap: 4px;
       opacity: 0.78;
     }
-    .overlay-ctrl-btn:hover, .overlay-ctrl-btn:focus {
+    .overlay-ctrl-btn:hover, .overlay-ctrl-btn:focus, .overlay-ctrl-btn.rcc-tv-focus {
       opacity: 1;
       background: rgba(225, 29, 72, 0.68);
       border-color: rgba(255, 255, 255, 0.35);
@@ -513,7 +515,7 @@
       cursor: pointer;
       white-space: nowrap;
     }
-    .cat-btn:hover, .cat-btn:focus {
+    .cat-btn:hover, .cat-btn:focus, .cat-btn.rcc-tv-focus {
       background: #303744;
       color: #fff;
     }
@@ -544,6 +546,17 @@
       font-size: 13px;
       font-weight: 700;
     }
+    .retry-btn {
+      margin-top: 8px;
+      background: #e11d48;
+      color: #fff;
+      border: none;
+      padding: 5px 12px;
+      border-radius: 4px;
+      font-size: 12px;
+      font-weight: 700;
+      cursor: pointer;
+    }
     .tile-btn {
       position: relative;
       background: #ffffff;
@@ -559,7 +572,7 @@
       overflow: hidden;
       min-width: 0;
     }
-    .tile-btn:hover, .tile-btn:focus {
+    .tile-btn:hover, .tile-btn:focus, .tile-btn.rcc-tv-focus {
       border-color: #38bdf8;
       box-shadow: 0 0 0 3px #38bdf8;
       z-index: 3;
@@ -757,31 +770,16 @@
   </main>
 
   <script>
-    // এখানে আপনার Google Apps Script Web App URL (https://script.google.com/macros/s/.../exec) বসান:
     const GAS_WEB_APP_URL = "https://script.google.com/macros/s/AKfycbyKjWZd9Vdeky_48EZIVlEAiV93qjZNYrv3xhHXotlOqozcB6FOCTnTBw8hJae650C85g/exec";
-
-    // Google Sheet অটো রিফ্রেশ সময় (মিলিসেকেন্ডে; ডিফল্ট ৩০ সেকেন্ড):
     const SHEET_SYNC_INTERVAL_MS = 30000;
-
-    // স্ক্রিনে লেখা কতক্ষণ পরপর আসবে (১৫ মিনিট = 900000 ms):
     const TICKER_INTERVAL_MS = 15 * 60 * 1000;
-
-    // একাধিক ডিজিট (যেমন 10, 123, 500) টেপার জন্য প্রতি চাপের পর অপেক্ষার সময় (ms):
     const NUMBER_SEARCH_DELAY_MS = 1500;
-
-    // .m3u TV Link URL দিন (একটি লিংক বা একাধিক লিংক অ্যারে আকারে দিতে পারেন):
     const DEFAULT_M3U_URL = "";
-
-    // ১) সব চ্যানেলে চালানোর সাধারণ লিখা (না চালাতে চাইলে "" খালি রাখুন):
     const DEFAULT_TICKER_TEXT = "";
-
-    // ২) শুধু একটি নির্দিষ্ট চ্যানেল নম্বরে চালানোর লিখা:
     const SINGLE_CHANNEL_TICKER = {
       channel: 10,
       text: "রিয়াদ মোবাইল সার্ভিসিং সেন্টার- এখানে মোবাইল, কম্পিউটার ও ইলেকট্রনিক্স যন্ত্রাংশ সার্ভিস করা হয়। মোবাইল আনলক ও ফ্লাস করা হয়। যোগাযোগ- 01718167671 তুল্লাপট্টি বাজার রহনপুর।"
     };
-
-    // ৩) একাধিক আলাদা চ্যানেল নম্বরের জন্য আলাদা লিখা:
     const CHANNEL_TICKER_RULES = [];
 
     const BASE_CATEGORIES = ["All", "Bangla", "News", "Islamic", "Entertainment", "RCC"];
@@ -801,7 +799,6 @@
     const CACHE_STORAGE_KEY = "rcc_tv_channels_cache_v1";
     const m3uFetchCache = new Map();
 
-    // অ্যাপের নিজ উইন্ডো / WebView / iframe কাস্টমাইজ ডিটেকশন
     function detectHostAppContext() {
       let inIframe = false;
       try { inIframe = window.self !== window.top; } catch (_e) { inIframe = true; }
@@ -821,6 +818,7 @@
 
     const APP_HOST_CTX = detectHostAppContext();
     let customAppConfig = {};
+    let lastChannelLoadError = "";
 
     function emitToHostApp(eventName, payload = {}) {
       try {
@@ -1199,6 +1197,7 @@
     let digitBuffer = "";
     let errorRetries = 0;
     let pseudoFullscreen = false;
+    let fsSyncLock = false;
     let popupPipActive = false;
     let nativeVideoPipActive = false;
     let manualTickerOverride = null;
@@ -1210,7 +1209,6 @@
       if (manualTickerOverride !== null) {
         return String(manualTickerOverride || "").trim();
       }
-
       if (Array.isArray(CHANNEL_TICKER_RULES)) {
         for (let i = 0; i < CHANNEL_TICKER_RULES.length; i++) {
           const rule = CHANNEL_TICKER_RULES[i];
@@ -1220,7 +1218,6 @@
           }
         }
       }
-
       if (
         SINGLE_CHANNEL_TICKER &&
         Number(SINGLE_CHANNEL_TICKER.channel) > 0 &&
@@ -1229,7 +1226,6 @@
         const singleText = String(SINGLE_CHANNEL_TICKER.text || "").trim();
         if (singleText) return singleText;
       }
-
       return String(DEFAULT_TICKER_TEXT || "").trim();
     }
 
@@ -1440,7 +1436,6 @@
       if (isFullscreenActive()) {
         exitFrameFullscreen();
       }
-      // অ্যাপের নিজ উইন্ডোতে চললে এবং ন্যাটিভ PiP সাপোর্ট থাকলে আগে ন্যাটিভ PiP চেষ্টা করা হয় যাতে অ্যাড্রেস/উইন্ডো বার না আসে
       if (
         APP_HOST_CTX.isEmbeddedApp &&
         !isEmbedMode &&
@@ -1518,7 +1513,6 @@
       try { videoFrame.scrollIntoView({ block: "nearest", behavior: "auto" }); } catch (_e) {}
     });
 
-    // Invisible Edge/Corner Resize & Direct Video Drag-to-Move for Clean Popup PiP
     let pipDragMode = "";
     let pipStartX = 0;
     let pipStartY = 0;
@@ -1752,10 +1746,17 @@
 
     async function loadChannelsFromSheet(isBackgroundSync = false) {
       const url = (GAS_WEB_APP_URL || "").trim();
-      if (!url || url.indexOf("https://script.google.com/macros/s/") !== 0) return;
+      if (!url || url.indexOf("https://script.google.com/macros/s/") !== 0) {
+        lastChannelLoadError = "GAS URL সঠিক নয়";
+        renderGrid();
+        return;
+      }
+      if (!isBackgroundSync && !CHANNELS.length) {
+        catCountLabel.textContent = "Loading...";
+      }
       try {
         const controller = typeof AbortController !== "undefined" ? new AbortController() : null;
-        const timer = controller ? setTimeout(() => controller.abort(), 8000) : null;
+        const timer = controller ? setTimeout(() => controller.abort(), 10000) : null;
         const res = await fetch(url + "?action=getChannels&_t=" + Date.now(), {
           method: "GET",
           mode: "cors",
@@ -1764,11 +1765,24 @@
           signal: controller ? controller.signal : undefined
         });
         if (timer) clearTimeout(timer);
+        if (!res.ok) {
+          lastChannelLoadError = "HTTP " + res.status;
+          renderGrid();
+          return;
+        }
         const text = await res.text();
         let data = null;
         try {
           data = JSON.parse(text);
         } catch (_parseErr) {
+          lastChannelLoadError = "JSON পার্স হয়নি";
+          renderGrid();
+          return;
+        }
+
+        if (data && data.ok === false) {
+          lastChannelLoadError = data.error || "Sheet API error";
+          renderGrid();
           return;
         }
 
@@ -1843,6 +1857,7 @@
           });
         }
 
+        lastChannelLoadError = "";
         const newSig = buildChannelsSignature(orderedList);
         if (isBackgroundSync && newSig === lastSheetSignature) {
           return;
@@ -1894,7 +1909,12 @@
         } else {
           playChannelByIndex(0, true);
         }
-      } catch (_e) {}
+      } catch (err) {
+        lastChannelLoadError = (err && err.name === "AbortError")
+          ? "লোড টাইমআউট হয়েছে"
+          : ((err && err.message) ? err.message : "নেটওয়ার্ক ত্রুটি");
+        renderGrid();
+      }
     }
 
     video.addEventListener("volumechange", syncControlButtonsUI);
@@ -1942,7 +1962,7 @@
       videoFrame.classList.toggle("tv-pseudo-fs", pseudoFullscreen);
       document.documentElement.style.overflow = pseudoFullscreen ? "hidden" : "";
       document.body.style.overflow = pseudoFullscreen ? "hidden" : "";
-      onFullscreenChange();
+      syncFullscreenStateUI();
     }
 
     function enterFrameFullscreen() {
@@ -1961,13 +1981,15 @@
         try {
           const promise = req.call(videoFrame);
           if (promise && typeof promise.catch === "function") {
-            promise.catch(() => applyPseudoFullscreen(true));
+            promise.catch(() => {
+              if (!getNativeFullscreenElement()) applyPseudoFullscreen(true);
+            });
           }
           setTimeout(() => {
             if (!getNativeFullscreenElement() && !pseudoFullscreen) {
               applyPseudoFullscreen(true);
             }
-          }, 220);
+          }, 80);
           return;
         } catch (_e) {}
       }
@@ -1976,15 +1998,20 @@
 
     function exitFrameFullscreen() {
       if (!isFullscreenActive()) return;
-      if (pseudoFullscreen) {
-        applyPseudoFullscreen(false);
-      }
+      const wasPseudo = pseudoFullscreen;
+      pseudoFullscreen = false;
+      videoFrame.classList.remove("tv-pseudo-fs");
+      document.documentElement.style.overflow = "";
+      document.body.style.overflow = "";
+
+      const nativeEl = getNativeFullscreenElement();
       const exitFn =
         document.exitFullscreen ||
         document.webkitExitFullscreen ||
         document.mozCancelFullScreen ||
         document.msExitFullscreen;
-      if (exitFn && getNativeFullscreenElement()) {
+
+      if (nativeEl && exitFn) {
         try {
           const promise = exitFn.call(document);
           if (promise && typeof promise.catch === "function") {
@@ -1992,12 +2019,34 @@
           }
         } catch (_e) {}
       }
-      onFullscreenChange();
+
+      if (wasPseudo || !nativeEl) {
+        syncFullscreenStateUI();
+      }
     }
 
     function toggleFrameFullscreen() {
       if (isFullscreenActive()) exitFrameFullscreen();
       else enterFrameFullscreen();
+    }
+
+    function syncFullscreenStateUI() {
+      if (fsSyncLock) return;
+      fsSyncLock = true;
+      requestAnimationFrame(() => {
+        const active = isFullscreenActive();
+        document.body.classList.toggle("is-tv-fullscreen", active);
+        fsBtn.textContent = active ? "🗗" : "⛶";
+        emitToHostApp("fullscreenChanged", { active });
+        if (active) {
+          try { videoFrame.focus({ preventScroll: true }); } catch (_e) {}
+        }
+        fsSyncLock = false;
+      });
+    }
+
+    function onFullscreenChange() {
+      syncFullscreenStateUI();
     }
 
     videoFrame.addEventListener("click", (e) => {
@@ -2043,33 +2092,10 @@
       toggleFrameFullscreen();
     });
 
-    function onFullscreenChange() {
-      const active = isFullscreenActive();
-      document.body.classList.toggle("is-tv-fullscreen", active);
-      fsBtn.textContent = active ? "🗗" : "⛶";
-      emitToHostApp("fullscreenChanged", { active });
-      if (!active) {
-        if (window.location.hash === "#tvfs") {
-          history.replaceState(null, "", window.location.pathname + window.location.search);
-        }
-      } else {
-        if (window.location.hash !== "#tvfs") {
-          try { history.pushState({ tvFullscreen: true }, "", "#tvfs"); } catch (_e) {}
-        }
-        try {
-          videoFrame.focus({ preventScroll: true });
-        } catch (_e) {}
-      }
-    }
-
     document.addEventListener("fullscreenchange", onFullscreenChange);
     document.addEventListener("webkitfullscreenchange", onFullscreenChange);
     document.addEventListener("mozfullscreenchange", onFullscreenChange);
     document.addEventListener("MSFullscreenChange", onFullscreenChange);
-
-    window.addEventListener("popstate", () => {
-      if (isFullscreenActive()) exitFrameFullscreen();
-    });
 
     muteBtn.addEventListener("click", (e) => {
       e.stopPropagation();
@@ -2191,8 +2217,8 @@
       if (nextTile) {
         nextTile.classList.add("active");
         activeTileEl = nextTile;
-        if (!isFullscreenActive() && !isAnyPipActive() && window.innerWidth > 960) {
-          nextTile.scrollIntoView({ block: "nearest", behavior: "auto" });
+        if (!isFullscreenActive() && !isAnyPipActive()) {
+          try { nextTile.scrollIntoView({ block: "nearest", behavior: "auto" }); } catch (_e) {}
         }
       }
     }
@@ -2406,7 +2432,18 @@
       if (!listToShow.length) {
         const emptyBox = document.createElement("div");
         emptyBox.className = "empty-cat-msg";
-        emptyBox.textContent = `"${activeCategory}" ক্যাটাগরিতে কোনো চ্যানেল নেই।`;
+        const errSuffix = lastChannelLoadError ? ` (${lastChannelLoadError})` : "";
+        emptyBox.textContent = `"${activeCategory}" ক্যাটাগরিতে কোনো চ্যানেল নেই${errSuffix}।`;
+
+        const retryBtn = document.createElement("button");
+        retryBtn.type = "button";
+        retryBtn.className = "retry-btn";
+        retryBtn.tabIndex = 0;
+        retryBtn.textContent = "আবার লোড করুন";
+        retryBtn.addEventListener("click", () => loadChannelsFromSheet(false));
+        emptyBox.appendChild(document.createElement("br"));
+        emptyBox.appendChild(retryBtn);
+
         logoGrid.appendChild(emptyBox);
         return;
       }
@@ -2442,6 +2479,117 @@
         frag.appendChild(tile);
       });
       logoGrid.appendChild(frag);
+
+      const curTvFocus = document.querySelector(".rcc-tv-focus");
+      if (curTvFocus && !document.body.contains(curTvFocus)) {
+        const fallbackTile = logoGrid.querySelector(".tile-btn.active") || logoGrid.querySelector(".tile-btn");
+        if (fallbackTile) {
+          setTvFocusElement(fallbackTile, false);
+        }
+      }
+    }
+
+    function getFocusableElements() {
+      const selectors = [
+        "#topNavLinks a[data-cat]",
+        "#prevChBtn",
+        "#nextChBtn",
+        "#muteBtn",
+        "#playPauseBtn",
+        "#pipBtn",
+        "#fsBtn",
+        "#catTabs .cat-btn",
+        "#logoGrid .tile-btn",
+        "#logoGrid .retry-btn"
+      ].join(", ");
+      return Array.from(document.querySelectorAll(selectors)).filter((el) => {
+        if (!el || el.offsetParent === null) return false;
+        const st = window.getComputedStyle(el);
+        return st.display !== "none" && st.visibility !== "hidden";
+      });
+    }
+
+    function setTvFocusElement(targetEl, moveDomFocus = true) {
+      if (!targetEl) return;
+      document.querySelectorAll(".rcc-tv-focus").forEach((el) => {
+        el.classList.remove("rcc-tv-focus");
+      });
+      targetEl.classList.add("rcc-tv-focus");
+      if (moveDomFocus) {
+        try { targetEl.focus({ preventScroll: true }); } catch (_e) {
+          try { targetEl.focus(); } catch (__e) {}
+        }
+      }
+      try { targetEl.scrollIntoView({ block: "nearest", inline: "nearest", behavior: "auto" }); } catch (_e) {}
+    }
+
+    function moveTvFocusByArrow(direction) {
+      const list = getFocusableElements();
+      if (!list.length) return false;
+
+      let currentEl = document.querySelector(".rcc-tv-focus");
+      if (!currentEl || !list.includes(currentEl)) {
+        currentEl = (document.activeElement && list.includes(document.activeElement))
+          ? document.activeElement
+          : (logoGrid.querySelector(".tile-btn.active") || logoGrid.querySelector(".tile-btn") || list[0]);
+        setTvFocusElement(currentEl, true);
+        return true;
+      }
+
+      const curRect = currentEl.getBoundingClientRect();
+      const curCx = curRect.left + curRect.width / 2;
+      const curCy = curRect.top + curRect.height / 2;
+
+      let bestEl = null;
+      let bestScore = Infinity;
+
+      for (let i = 0; i < list.length; i++) {
+        const cand = list[i];
+        if (cand === currentEl) continue;
+        const r = cand.getBoundingClientRect();
+        const cx = r.left + r.width / 2;
+        const cy = r.top + r.height / 2;
+        const dx = cx - curCx;
+        const dy = cy - curCy;
+
+        let valid = false;
+        let primary = 0;
+        let secondary = 0;
+
+        if (direction === "ArrowRight") {
+          valid = dx > 6 && Math.abs(dy) < Math.max(curRect.height, r.height) * 1.1;
+          primary = dx;
+          secondary = Math.abs(dy) * 2.5;
+        } else if (direction === "ArrowLeft") {
+          valid = dx < -6 && Math.abs(dy) < Math.max(curRect.height, r.height) * 1.1;
+          primary = -dx;
+          secondary = Math.abs(dy) * 2.5;
+        } else if (direction === "ArrowDown") {
+          valid = dy > 6;
+          primary = dy;
+          secondary = Math.abs(dx) * 1.4;
+        } else if (direction === "ArrowUp") {
+          valid = dy < -6;
+          primary = -dy;
+          secondary = Math.abs(dx) * 1.4;
+        }
+
+        if (!valid) continue;
+        const score = primary + secondary;
+        if (score < bestScore) {
+          bestScore = score;
+          bestEl = cand;
+        }
+      }
+
+      if (!bestEl) {
+        const curIdx = list.indexOf(currentEl);
+        const step = (direction === "ArrowRight" || direction === "ArrowDown") ? 1 : -1;
+        bestEl = list[(curIdx + step + list.length) % list.length];
+      }
+
+      setTvFocusElement(bestEl, true);
+      return true;
     }
 
     function commitDigitSearchNow() {
@@ -2514,7 +2662,6 @@
       const inFs = isFullscreenActive();
       const activeEl = e.target || document.activeElement;
       const activeTag = activeEl ? activeEl.tagName : "";
-      const isTvContext = document.documentElement.classList.contains("rcc-mode-tv");
 
       if (
         key === "Escape" ||
@@ -2591,10 +2738,23 @@
           }
           return;
         }
+      } else {
+        let arrowDir = "";
+        if (key === "ArrowUp" || code === 38) arrowDir = "ArrowUp";
+        else if (key === "ArrowDown" || code === 40) arrowDir = "ArrowDown";
+        else if (key === "ArrowLeft" || code === 37) arrowDir = "ArrowLeft";
+        else if (key === "ArrowRight" || code === 39) arrowDir = "ArrowRight";
+
+        if (arrowDir) {
+          e.preventDefault();
+          e.stopPropagation();
+          moveTvFocusByArrow(arrowDir);
+          return;
+        }
       }
 
-      // স্মার্ট টিভি / টিভি বক্সে ডি-প্যাড বা এন্টার দিয়ে ফোকাস থাকা বাটন সক্রিয় করা
-      if (isTvContext && (key === "Enter" || code === 13 || code === 23 || code === 66)) {
+      // স্মার্ট টিভি / টিভি বক্সে ডি-প্যাড বা এন্টার দিয়ে ফোকাস থাকা বাটন সক্রিয় করা
+      if (key === "Enter" || code === 13 || code === 23 || code === 66) {
         const tvTarget = document.querySelector(".rcc-tv-focus") || (document.activeElement && document.activeElement !== document.body ? document.activeElement : null);
         if (tvTarget && typeof tvTarget.click === "function") {
           e.preventDefault();
@@ -2661,7 +2821,6 @@
       });
     }
 
-    // অ্যাপের নিজ উইন্ডো থেকে কাস্টমাইজেশন ও কন্ট্রোল প্রয়োগের ফাংশন
     function applyAppCustomization(opts = {}) {
       if (!opts || typeof opts !== "object") return;
       customAppConfig = { ...customAppConfig, ...opts };
@@ -2701,7 +2860,6 @@
       }
     }
 
-    // URL Query / Hash থেকে অ্যাপের কাস্টম প্যারামিটার পড়া
     function applyUrlAppParams() {
       try {
         const params = new URLSearchParams(window.location.search || "");
@@ -2732,7 +2890,6 @@
       } catch (_e) {}
     }
 
-    // বাইরে/অ্যাপের উইন্ডো থেকে postMessage কমান্ড গ্রহণ
     window.addEventListener("message", (event) => {
       const data = event && event.data;
       if (!data || typeof data !== "object") return;
