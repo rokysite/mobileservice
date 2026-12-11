@@ -1,6 +1,8 @@
+
 <!DOCTYPE html>
 <html lang="bn">
 <head>
+  <!-- [SECTION 1A: HEAD, HLS.JS & CORE STYLES] -->
   <meta charset="UTF-8">
   <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover">
   <title>RCC TV</title>
@@ -324,7 +326,7 @@
       max-width: none !important;
       max-height: none !important;
       aspect-ratio: auto !important;
-      border-radius: 1 !important;
+      border-radius: 0 !important;
       margin: 0 !important;
       padding: 0 !important;
       background: #000 !important;
@@ -651,6 +653,73 @@
       margin-top: 2px;
     }
 
+    /* পোর্ট্রেট মোবাইলে উপরের মেইন টাইটেল বার ও ভিডিও কার্ড আটকে থাকবে, নিচের চ্যানেলগুলো স্ক্রল হবে */
+    @media (max-width: 900px) and (orientation: portrait) {
+      html,
+      body,
+      .main-wrap {
+        overflow: visible !important;
+      }
+
+      body.rcc-mode-mobile .topnav {
+        position: sticky !important;
+        top: 0 !important;
+        z-index: 60 !important;
+      }
+
+      body.rcc-mode-mobile .player-card:not(.popup-pip-active) {
+        position: sticky !important;
+        top: var(--rcc-topnav-h, 42px) !important;
+        z-index: 50 !important;
+      }
+
+      body.rcc-mode-mobile .channels-card {
+        position: relative !important;
+        z-index: 1 !important;
+      }
+    }
+
+    /* ভিডিও প্লে অবস্থায় ল্যান্ডস্কেপে ঘোরানো হলে ভিডিও স্ক্রিন অটো ফুল-স্ক্রিন হবে */
+    html.rcc-mobile-landscape-fs .topnav,
+    html.rcc-mobile-landscape-fs .player-header,
+    html.rcc-mobile-landscape-fs .channels-card,
+    body.rcc-mobile-landscape-fs .topnav,
+    body.rcc-mobile-landscape-fs .player-header,
+    body.rcc-mobile-landscape-fs .channels-card {
+      display: none !important;
+    }
+
+    html.rcc-mobile-landscape-fs .main-wrap,
+    body.rcc-mobile-landscape-fs .main-wrap {
+      max-width: none !important;
+      margin: 0 !important;
+      padding: 0 !important;
+      display: block !important;
+    }
+
+    html.rcc-mobile-landscape-fs .player-card,
+    body.rcc-mobile-landscape-fs .player-card {
+      border: 0 !important;
+      border-radius: 0 !important;
+      background: #000 !important;
+    }
+
+    html.rcc-mobile-landscape-fs .video-frame:not(.popup-pip-active),
+    body.rcc-mobile-landscape-fs .video-frame:not(.popup-pip-active) {
+      position: fixed !important;
+      inset: 0 !important;
+      width: 100vw !important;
+      width: 100dvw !important;
+      height: 100vh !important;
+      height: 100dvh !important;
+      max-width: 100vw !important;
+      max-height: 100vh !important;
+      max-height: 100dvh !important;
+      aspect-ratio: auto !important;
+      border-radius: 0 !important;
+      z-index: 2147483640 !important;
+    }
+
     @media (max-width: 960px) {
       .main-wrap {
         grid-template-columns: minmax(0, 1fr);
@@ -696,7 +765,7 @@
   </style>
 </head>
 <body>
-
+  <!-- [SECTION 1B: BODY STRUCTURE] -->
   <header class="topnav">
     <div class="brand-nav">
       <div class="brand">
@@ -770,10 +839,11 @@
   </main>
 
   <script>
+    // [SECTION 2A: CONFIG, PLATFORM DETECTOR & FAST CACHE]
     const GAS_WEB_APP_URL = "https://script.google.com/macros/s/AKfycbyKjWZd9Vdeky_48EZIVlEAiV93qjZNYrv3xhHXotlOqozcB6FOCTnTBw8hJae650C85g/exec";
     const SHEET_SYNC_INTERVAL_MS = 30000;
     const TICKER_INTERVAL_MS = 15 * 60 * 1000;
-    const NUMBER_SEARCH_DELAY_MS = 1500;
+    const NUMBER_SEARCH_DELAY_MS = 900;
     const DEFAULT_M3U_URL = "";
     const DEFAULT_TICKER_TEXT = "";
     const SINGLE_CHANNEL_TICKER = {
@@ -798,31 +868,71 @@
     const PALETTE = ["#1e3a8a", "#991b1b", "#065f46", "#92400e", "#5b21b6", "#075985", "#9d174d", "#115e59"];
     const CACHE_STORAGE_KEY = "rcc_tv_channels_cache_v1";
     const m3uFetchCache = new Map();
+    const m3uFetchInFlight = new Map();
+    const preparedHlsInstances = new Map();
 
-    function detectHostAppContext() {
+    function fetchWithTimeout(url, options = {}, timeoutMs = 6000) {
+      if (typeof fetch !== "function") {
+        return Promise.reject(new Error("Fetch unavailable"));
+      }
+      if (typeof AbortController !== "undefined") {
+        const controller = new AbortController();
+        const timer = setTimeout(() => {
+          try { controller.abort(); } catch (_e) {}
+        }, timeoutMs);
+        return fetch(url, { ...options, signal: controller.signal })
+          .finally(() => clearTimeout(timer));
+      }
+      return new Promise((resolve, reject) => {
+        let settled = false;
+        const timer = setTimeout(() => {
+          if (!settled) {
+            settled = true;
+            reject(new Error("Request timed out"));
+          }
+        }, timeoutMs);
+        fetch(url, options)
+          .then((res) => {
+            clearTimeout(timer);
+            if (!settled) {
+              settled = true;
+              resolve(res);
+            }
+          })
+          .catch((err) => {
+            clearTimeout(timer);
+            if (!settled) {
+              settled = true;
+              reject(err);
+            }
+          });
+      });
+    }
+
+    function detectPlatformContext() {
       let inIframe = false;
       try { inIframe = window.self !== window.top; } catch (_e) { inIframe = true; }
       const ua = String(navigator.userAgent || "");
+      const isTvApp = /RCCApp\/TV|Android TV|Leanback|BRAVIA|AFT|MiTV|SmartTV/i.test(ua);
+      const isMobileApp = /RCCApp\/Mobile/i.test(ua);
       const hasBridge = Boolean(
         window.AndroidInterface ||
         window.ReactNativeWebView ||
         window.webkit?.messageHandlers ||
         window.AppBridge
       );
-      return {
-        isEmbeddedApp: Boolean(inIframe || hasBridge || /wv\)|RCCApp|WebView/i.test(ua)),
-        inIframe,
-        hasBridge
-      };
+      const isEmbeddedApp = Boolean(inIframe || hasBridge || isTvApp || isMobileApp || /wv\)|WebView/i.test(ua));
+      const platformMode = isTvApp ? "tv_app" : (isMobileApp ? "mobile_app" : (isEmbeddedApp ? "webview_app" : "pc_web"));
+      return { isEmbeddedApp, isTvApp, isMobileApp, platformMode, inIframe, hasBridge };
     }
 
-    const APP_HOST_CTX = detectHostAppContext();
+    const APP_HOST_CTX = detectPlatformContext();
     let customAppConfig = {};
     let lastChannelLoadError = "";
 
     function emitToHostApp(eventName, payload = {}) {
       try {
-        const msg = { source: "RCC_TV_APP", event: eventName, payload };
+        const msg = { source: "RCC_TV_APP", platform: APP_HOST_CTX.platformMode, event: eventName, payload };
         if (window.parent && window.parent !== window) {
           window.parent.postMessage(msg, "*");
         }
@@ -979,27 +1089,44 @@
           listOrder
         }));
       }
-      try {
-        const controller = typeof AbortController !== "undefined" ? new AbortController() : null;
-        const timer = controller ? setTimeout(() => controller.abort(), 6000) : null;
-        const res = await fetch(url, {
-          method: "GET",
-          mode: "cors",
-          redirect: "follow",
-          cache: "default",
-          signal: controller ? controller.signal : undefined
-        });
-        if (timer) clearTimeout(timer);
-        if (!res.ok) return [];
-        const text = await res.text();
-        const parsed = parseM3uPlaylist(text, listOrder);
-        if (parsed.length) {
-          m3uFetchCache.set(url, parsed);
-        }
-        return parsed;
-      } catch (_e) {
-        return [];
+      if (m3uFetchInFlight.has(url)) {
+        const baseList = await m3uFetchInFlight.get(url);
+        return (baseList || []).map((item, idx) => ({
+          ...item,
+          id: `L${listOrder}-CH-${idx + 1}`,
+          listOrder
+        }));
       }
+
+      const jobPromise = (async () => {
+        try {
+          const res = await fetchWithTimeout(url, {
+            method: "GET",
+            mode: "cors",
+            redirect: "follow",
+            cache: "no-store"
+          }, 6000);
+          if (!res.ok) return [];
+          const text = await res.text();
+          const parsed = parseM3uPlaylist(text, 1);
+          if (parsed.length) {
+            m3uFetchCache.set(url, parsed);
+          }
+          return parsed;
+        } catch (_e) {
+          return [];
+        } finally {
+          m3uFetchInFlight.delete(url);
+        }
+      })();
+
+      m3uFetchInFlight.set(url, jobPromise);
+      const baseResult = await jobPromise;
+      return baseResult.map((item, idx) => ({
+        ...item,
+        id: `L${listOrder}-CH-${idx + 1}`,
+        listOrder
+      }));
     }
 
     async function loadM3uPlaylist(m3uInput) {
@@ -1029,13 +1156,8 @@
     function getYouTubeEmbedUrl(rawUrl, autoplay = true) {
       const u = (rawUrl || "").trim();
       if (!u) return null;
-
       let parsed = null;
-      try {
-        parsed = new URL(u);
-      } catch (_e) {
-        return null;
-      }
+      try { parsed = new URL(u); } catch (_e) { return null; }
 
       const host = parsed.hostname.replace(/^www\./, "").replace(/^m\./, "").toLowerCase();
       const isYouTube = (
@@ -1070,25 +1192,18 @@
         params.set("list", listId);
         return `${embedHost}/embed/videoseries?${params.toString()}`;
       }
-
       if (videoId) {
         if (listId) params.set("list", listId);
         return `${embedHost}/embed/${encodeURIComponent(videoId)}?${params.toString()}`;
       }
-
       return null;
     }
 
     function getFacebookEmbedUrl(rawUrl, autoplay = true) {
       const u = (rawUrl || "").trim();
       if (!u) return null;
-
       let parsed = null;
-      try {
-        parsed = new URL(u);
-      } catch (_e) {
-        return null;
-      }
+      try { parsed = new URL(u); } catch (_e) { return null; }
 
       const host = parsed.hostname.replace(/^www\./, "").replace(/^m\./, "").replace(/^web\./, "").toLowerCase();
       const isFacebook = (
@@ -1103,11 +1218,7 @@
       if (parsed.pathname.indexOf("/plugins/video.php") === 0) {
         const innerHref = parsed.searchParams.get("href");
         if (innerHref) {
-          try {
-            targetHref = decodeURIComponent(innerHref);
-          } catch (_e) {
-            targetHref = innerHref;
-          }
+          try { targetHref = decodeURIComponent(innerHref); } catch (_e) { targetHref = innerHref; }
         }
       }
 
@@ -1116,7 +1227,6 @@
       params.set("show_text", "false");
       params.set("autoplay", autoplay ? "true" : "false");
       params.set("allowfullscreen", "true");
-
       return `https://www.facebook.com/plugins/video.php?${params.toString()}`;
     }
 
@@ -1133,9 +1243,7 @@
 
     function getOrderedChannelEntries() {
       const indexed = CHANNELS.map((ch, idx) => ({ ch, idx }));
-      if (activeCategory === "All") {
-        return indexed;
-      }
+      if (activeCategory === "All") return indexed;
       return indexed.filter(
         item => (item.ch.category || "").trim().toLowerCase() === activeCategory.toLowerCase()
       );
@@ -1157,6 +1265,7 @@
       return { code, bg, sub: "LIVE" };
     }
 
+    const topNavEl = document.querySelector(".topnav");
     const pipPlaceholder = document.getElementById("pipPlaceholder");
     const restorePipBtn = document.getElementById("restorePipBtn");
     const videoFrame = document.getElementById("videoFrame");
@@ -1179,6 +1288,12 @@
     const prevChBtn = document.getElementById("prevChBtn");
     const nextChBtn = document.getElementById("nextChBtn");
     const topNavLinks = document.getElementById("topNavLinks");
+
+    function syncTopNavStickyOffset() {
+      if (!topNavEl) return;
+      const h = Math.max(36, Math.round(topNavEl.getBoundingClientRect().height || 42));
+      document.documentElement.style.setProperty("--rcc-topnav-h", `${h}px`);
+    }
 
     try { video.disablePictureInPicture = false; } catch (_e) {}
 
@@ -1206,9 +1321,7 @@
     let pipTopGuardRafId = null;
 
     function resolveTickerTextForChannel(channelNumber) {
-      if (manualTickerOverride !== null) {
-        return String(manualTickerOverride || "").trim();
-      }
+      if (manualTickerOverride !== null) return String(manualTickerOverride || "").trim();
       if (Array.isArray(CHANNEL_TICKER_RULES)) {
         for (let i = 0; i < CHANNEL_TICKER_RULES.length; i++) {
           const rule = CHANNEL_TICKER_RULES[i];
@@ -1246,9 +1359,7 @@
       tickerTrack.style.animation = "tickerScroll 18s linear 1";
     }
 
-    tickerTrack.addEventListener("animationend", () => {
-      hideTickerNow();
-    });
+    tickerTrack.addEventListener("animationend", hideTickerNow);
 
     function applyTickerText(customText) {
       if (customText !== undefined) {
@@ -1258,21 +1369,16 @@
         clearInterval(tickerRepeatTimer);
         tickerRepeatTimer = null;
       }
-
       const chNum = currentIndex + 1;
       activeTickerText = resolveTickerTextForChannel(chNum);
-
       if (!activeTickerText) {
         tickerTrack.textContent = "";
         hideTickerNow();
         return;
       }
-
       showTickerOnce();
       tickerRepeatTimer = setInterval(() => {
-        if (activeTickerText) {
-          showTickerOnce();
-        }
+        if (activeTickerText) showTickerOnce();
       }, TICKER_INTERVAL_MS);
     }
 
@@ -1290,22 +1396,14 @@
       if (!videoFrame.classList.contains("popup-pip-active")) {
         videoFrame.classList.add("popup-pip-active");
       }
-      if (videoFrame.style.display !== "block") {
-        videoFrame.style.setProperty("display", "block", "important");
-      }
-      if (videoFrame.style.visibility !== "visible") {
-        videoFrame.style.setProperty("visibility", "visible", "important");
-      }
-      if (videoFrame.style.opacity !== "1") {
-        videoFrame.style.setProperty("opacity", "1", "important");
-      }
-      if (videoFrame.style.zIndex !== "2147483647") {
-        videoFrame.style.setProperty("z-index", "2147483647", "important");
-      }
+      if (videoFrame.style.display !== "block") videoFrame.style.setProperty("display", "block", "important");
+      if (videoFrame.style.visibility !== "visible") videoFrame.style.setProperty("visibility", "visible", "important");
+      if (videoFrame.style.opacity !== "1") videoFrame.style.setProperty("opacity", "1", "important");
+      if (videoFrame.style.zIndex !== "2147483647") videoFrame.style.setProperty("z-index", "2147483647", "important");
     }
 
     function startPipTopGuardLoop() {
-      if (pipTopGuardRafId !== null) return;
+      if (pipTopGuardRafId !== null || typeof requestAnimationFrame !== "function") return;
       const tick = () => {
         if (!popupPipActive || nativeVideoPipActive || document.pictureInPictureElement) {
           pipTopGuardRafId = null;
@@ -1318,10 +1416,10 @@
     }
 
     function stopPipTopGuardLoop() {
-      if (pipTopGuardRafId !== null) {
+      if (pipTopGuardRafId !== null && typeof cancelAnimationFrame === "function") {
         cancelAnimationFrame(pipTopGuardRafId);
-        pipTopGuardRafId = null;
       }
+      pipTopGuardRafId = null;
     }
 
     function syncPipUI() {
@@ -1360,6 +1458,7 @@
     window.addEventListener("scroll", keepPipAlwaysOnTop, { passive: true });
     window.addEventListener("focus", keepPipAlwaysOnTop, true);
     window.addEventListener("resize", () => {
+      syncTopNavStickyOffset();
       if (!popupPipActive || nativeVideoPipActive) return;
       keepPipAlwaysOnTop();
       const rect = videoFrame.getBoundingClientRect();
@@ -1389,18 +1488,14 @@
         !video.disablePictureInPicture
       ) {
         try {
-          if (video.paused && (video.src || hls)) {
-            await video.play().catch(() => {});
-          }
+          if (video.paused && (video.src || hls)) await video.play().catch(() => {});
           await video.requestPictureInPicture();
           nativeVideoPipActive = true;
           syncPipUI();
           return;
         } catch (_err) {}
       }
-      if (!nativeVideoPipActive && !document.pictureInPictureElement) {
-        keepPipAlwaysOnTop();
-      }
+      if (!nativeVideoPipActive && !document.pictureInPictureElement) keepPipAlwaysOnTop();
     }
 
     document.addEventListener("visibilitychange", () => {
@@ -1413,29 +1508,27 @@
     });
 
     window.addEventListener("pagehide", () => {
-      if (popupPipActive) {
-        ensurePipStaysOnTopOnLeave();
-      }
+      if (popupPipActive) ensurePipStaysOnTopOnLeave();
     });
 
-    const pipTopObserver = new MutationObserver(() => {
-      if (!popupPipActive || nativeVideoPipActive || document.pictureInPictureElement) return;
-      if (
-        videoFrame.parentNode !== document.body ||
-        document.body.lastElementChild !== videoFrame ||
-        !videoFrame.classList.contains("popup-pip-active") ||
-        videoFrame.style.zIndex !== "2147483647"
-      ) {
-        keepPipAlwaysOnTop();
-      }
-    });
-    pipTopObserver.observe(document.body, { childList: true, subtree: false });
-    pipTopObserver.observe(videoFrame, { attributes: true, attributeFilter: ["class", "style"] });
+    if (typeof MutationObserver !== "undefined") {
+      const pipTopObserver = new MutationObserver(() => {
+        if (!popupPipActive || nativeVideoPipActive || document.pictureInPictureElement) return;
+        if (
+          videoFrame.parentNode !== document.body ||
+          document.body.lastElementChild !== videoFrame ||
+          !videoFrame.classList.contains("popup-pip-active") ||
+          videoFrame.style.zIndex !== "2147483647"
+        ) {
+          keepPipAlwaysOnTop();
+        }
+      });
+      pipTopObserver.observe(document.body, { childList: true, subtree: false });
+      pipTopObserver.observe(videoFrame, { attributes: true, attributeFilter: ["class", "style"] });
+    }
 
     async function openPopupPip() {
-      if (isFullscreenActive()) {
-        exitFrameFullscreen();
-      }
+      if (isFullscreenActive()) exitFrameFullscreen();
       if (
         APP_HOST_CTX.isEmbeddedApp &&
         !isEmbedMode &&
@@ -1445,9 +1538,7 @@
         !video.disablePictureInPicture
       ) {
         try {
-          if (video.paused && (video.src || hls)) {
-            await video.play().catch(() => {});
-          }
+          if (video.paused && (video.src || hls)) await video.play().catch(() => {});
           await video.requestPictureInPicture();
           nativeVideoPipActive = true;
           popupPipActive = true;
@@ -1456,7 +1547,6 @@
           return;
         } catch (_e) {}
       }
-
       popupPipActive = true;
       nativeVideoPipActive = false;
       syncPipUI();
@@ -1523,12 +1613,8 @@
     let pipDidDrag = false;
 
     function getClientPoint(ev) {
-      if (ev.touches && ev.touches.length) {
-        return { x: ev.touches[0].clientX, y: ev.touches[0].clientY };
-      }
-      if (ev.changedTouches && ev.changedTouches.length) {
-        return { x: ev.changedTouches[0].clientX, y: ev.changedTouches[0].clientY };
-      }
+      if (ev.touches && ev.touches.length) return { x: ev.touches[0].clientX, y: ev.touches[0].clientY };
+      if (ev.changedTouches && ev.changedTouches.length) return { x: ev.changedTouches[0].clientX, y: ev.changedTouches[0].clientY };
       return { x: ev.clientX, y: ev.clientY };
     }
 
@@ -1539,7 +1625,6 @@
       const nearR = rect.right - clientX <= edge;
       const nearT = clientY - rect.top <= edge;
       const nearB = rect.bottom - clientY <= edge;
-
       if (nearT && nearL) return "nw";
       if (nearT && nearR) return "ne";
       if (nearB && nearL) return "sw";
@@ -1561,8 +1646,7 @@
 
     videoFrame.addEventListener("mousemove", (ev) => {
       if (!popupPipActive || nativeVideoPipActive || pipDragMode) return;
-      const zone = detectPipHitZone(ev.clientX, ev.clientY);
-      videoFrame.style.cursor = cursorForZone(zone);
+      videoFrame.style.cursor = cursorForZone(detectPipHitZone(ev.clientX, ev.clientY));
     });
 
     function onPipPointerMove(ev) {
@@ -1572,31 +1656,22 @@
       const pt = getClientPoint(ev);
       const dx = pt.x - pipStartX;
       const dy = pt.y - pipStartY;
-      if (Math.abs(dx) > 3 || Math.abs(dy) > 3) {
-        pipDidDrag = true;
-      }
+      if (Math.abs(dx) > 3 || Math.abs(dy) > 3) pipDidDrag = true;
 
       if (pipDragMode === "move") {
         const maxLeft = Math.max(0, window.innerWidth - pipStartW);
         const maxTop = Math.max(0, window.innerHeight - pipStartH);
-        const nextLeft = Math.max(0, Math.min(maxLeft, pipStartLeft + dx));
-        const nextTop = Math.max(0, Math.min(maxTop, pipStartTop + dy));
-        videoFrame.style.left = `${nextLeft}px`;
-        videoFrame.style.top = `${nextTop}px`;
+        videoFrame.style.left = `${Math.max(0, Math.min(maxLeft, pipStartLeft + dx))}px`;
+        videoFrame.style.top = `${Math.max(0, Math.min(maxTop, pipStartTop + dy))}px`;
         videoFrame.style.right = "auto";
         videoFrame.style.bottom = "auto";
         return;
       }
 
-      const minW = 170;
-      const minH = 96;
+      const minW = 170, minH = 96;
       const maxW = Math.floor(window.innerWidth * 0.96);
       const maxH = Math.floor(window.innerHeight * 0.88);
-
-      let nextW = pipStartW;
-      let nextH = pipStartH;
-      let nextLeft = pipStartLeft;
-      let nextTop = pipStartTop;
+      let nextW = pipStartW, nextH = pipStartH, nextLeft = pipStartLeft, nextTop = pipStartTop;
 
       if (pipDragMode.includes("w")) {
         nextW = Math.max(minW, Math.min(maxW, pipStartW - dx));
@@ -1604,7 +1679,6 @@
       } else if (pipDragMode.includes("e")) {
         nextW = Math.max(minW, Math.min(maxW, pipStartW + dx));
       }
-
       if (pipDragMode.includes("n")) {
         nextH = Math.max(minH, Math.min(maxH, pipStartH - dy));
         nextTop = pipStartTop + (pipStartH - nextH);
@@ -1614,7 +1688,6 @@
 
       nextLeft = Math.max(0, Math.min(window.innerWidth - nextW, nextLeft));
       nextTop = Math.max(0, Math.min(window.innerHeight - nextH, nextTop));
-
       videoFrame.style.left = `${nextLeft}px`;
       videoFrame.style.top = `${nextTop}px`;
       videoFrame.style.right = "auto";
@@ -1636,21 +1709,15 @@
       if (!popupPipActive || nativeVideoPipActive) return;
       if (ev.target && ev.target.closest && ev.target.closest("#pipCloseBtn")) return;
       if (ev.type === "mousedown" && ev.button !== 0) return;
-
       keepPipAlwaysOnTop();
       try { videoFrame.focus({ preventScroll: true }); } catch (_e) {}
-
       const pt = getClientPoint(ev);
       const rect = videoFrame.getBoundingClientRect();
       pipDragMode = detectPipHitZone(pt.x, pt.y);
       pipDidDrag = false;
-      pipStartX = pt.x;
-      pipStartY = pt.y;
-      pipStartLeft = rect.left;
-      pipStartTop = rect.top;
-      pipStartW = rect.width;
-      pipStartH = rect.height;
-
+      pipStartX = pt.x; pipStartY = pt.y;
+      pipStartLeft = rect.left; pipStartTop = rect.top;
+      pipStartW = rect.width; pipStartH = rect.height;
       document.addEventListener("mousemove", onPipPointerMove, { passive: false });
       document.addEventListener("mouseup", stopPipPointerDrag);
       document.addEventListener("touchmove", onPipPointerMove, { passive: false });
@@ -1659,24 +1726,9 @@
 
     videoFrame.addEventListener("mousedown", startPipPointerDrag);
     videoFrame.addEventListener("touchstart", startPipPointerDrag, { passive: true });
-
-    pipCloseBtn.addEventListener("click", (e) => {
-      e.preventDefault();
-      e.stopPropagation();
-      closePopupPipToMainPage();
-    });
-
-    restorePipBtn.addEventListener("click", (e) => {
-      e.preventDefault();
-      e.stopPropagation();
-      closePopupPipToMainPage();
-    });
-
-    pipBtn.addEventListener("click", (e) => {
-      e.preventDefault();
-      e.stopPropagation();
-      togglePopupPip();
-    });
+    pipCloseBtn.addEventListener("click", (e) => { e.preventDefault(); e.stopPropagation(); closePopupPipToMainPage(); });
+    restorePipBtn.addEventListener("click", (e) => { e.preventDefault(); e.stopPropagation(); closePopupPipToMainPage(); });
+    pipBtn.addEventListener("click", (e) => { e.preventDefault(); e.stopPropagation(); togglePopupPip(); });
 
     function syncControlButtonsUI() {
       const isMuted = Boolean(video.muted);
@@ -1692,14 +1744,16 @@
         return;
       }
       video.muted = !video.muted;
-      if (!video.muted && video.volume === 0) {
-        video.volume = 1.0;
+      if (!video.muted && video.volume === 0) video.volume = 1.0;
+      if (!video.muted && video.paused && !userPaused && (video.src || hls)) {
+        video.play().catch(() => {});
       }
       syncControlButtonsUI();
       showOsd(video.muted ? "MUTED" : "UNMUTED");
       emitToHostApp("muteChanged", { muted: video.muted });
     }
 
+    // [SECTION 2B: SHEET DATA LOADING, M3U PARSER & BACKGROUND SYNC]
     function extractSheetRows(data) {
       if (Array.isArray(data)) return data;
       if (data && typeof data === "object") {
@@ -1715,19 +1769,13 @@
       if (!obj || typeof obj !== "object") return "";
       for (let i = 0; i < keys.length; i++) {
         const k = keys[i];
-        if (obj[k] !== undefined && obj[k] !== null && String(obj[k]).trim() !== "") {
-          return String(obj[k]).trim();
-        }
+        if (obj[k] !== undefined && obj[k] !== null && String(obj[k]).trim() !== "") return String(obj[k]).trim();
       }
       const lowerMap = {};
-      Object.keys(obj).forEach((key) => {
-        lowerMap[String(key).toLowerCase().trim()] = obj[key];
-      });
+      Object.keys(obj).forEach((key) => { lowerMap[String(key).toLowerCase().trim()] = obj[key]; });
       for (let i = 0; i < keys.length; i++) {
         const lk = keys[i].toLowerCase().trim();
-        if (lowerMap[lk] !== undefined && lowerMap[lk] !== null && String(lowerMap[lk]).trim() !== "") {
-          return String(lowerMap[lk]).trim();
-        }
+        if (lowerMap[lk] !== undefined && lowerMap[lk] !== null && String(lowerMap[lk]).trim() !== "") return String(lowerMap[lk]).trim();
       }
       return "";
     }
@@ -1755,16 +1803,12 @@
         catCountLabel.textContent = "Loading...";
       }
       try {
-        const controller = typeof AbortController !== "undefined" ? new AbortController() : null;
-        const timer = controller ? setTimeout(() => controller.abort(), 10000) : null;
-        const res = await fetch(url + "?action=getChannels&_t=" + Date.now(), {
+        const res = await fetchWithTimeout(url + "?action=getChannels&_t=" + Date.now(), {
           method: "GET",
           mode: "cors",
           redirect: "follow",
-          cache: "no-store",
-          signal: controller ? controller.signal : undefined
-        });
-        if (timer) clearTimeout(timer);
+          cache: "no-store"
+        }, 7000);
         if (!res.ok) {
           lastChannelLoadError = "HTTP " + res.status;
           renderGrid();
@@ -1772,14 +1816,11 @@
         }
         const text = await res.text();
         let data = null;
-        try {
-          data = JSON.parse(text);
-        } catch (_parseErr) {
-          lastChannelLoadError = "JSON পার্স হয়নি";
+        try { data = JSON.parse(text); } catch (_parseErr) {
+          lastChannelLoadError = "JSON পার্স হয়নি";
           renderGrid();
           return;
         }
-
         if (data && data.ok === false) {
           lastChannelLoadError = data.error || "Sheet API error";
           renderGrid();
@@ -1859,15 +1900,14 @@
 
         lastChannelLoadError = "";
         const newSig = buildChannelsSignature(orderedList);
-        if (isBackgroundSync && newSig === lastSheetSignature) {
-          return;
-        }
+        if (isBackgroundSync && newSig === lastSheetSignature) return;
         const hadChannelsAlready = CHANNELS.length > 0;
         lastSheetSignature = newSig;
 
         const prevUrl = activePlayingUrl;
         CHANNELS = orderedList;
         writeCachedChannels(orderedList, newSig);
+        prewarmAdjacentStreams(currentIndex);
 
         const cats = getCategoryList();
         if (!cats.some(c => c.toLowerCase() === activeCategory.toLowerCase())) {
@@ -1890,38 +1930,31 @@
           return;
         }
 
-        const stillSameIndex = prevUrl
-          ? CHANNELS.findIndex(ch => (ch.url || "").trim() === prevUrl)
-          : -1;
-
+        const stillSameIndex = prevUrl ? CHANNELS.findIndex(ch => (ch.url || "").trim() === prevUrl) : -1;
         if (stillSameIndex >= 0) {
           currentIndex = stillSameIndex;
-          const chNumStr = String(currentIndex + 1).padStart(2, "0");
-          curChNum.textContent = chNumStr;
+          curChNum.textContent = String(currentIndex + 1).padStart(2, "0");
           nowPlaying.textContent = CHANNELS[currentIndex].name || "TV Channel";
           updateTopLogo(CHANNELS[currentIndex]);
           highlightActiveTile();
         } else if (hadChannelsAlready) {
           stopPlayerCompletely("চ্যানেল রিমুভ/পরিবর্তন হয়েছে");
           showOsd("চ্যানেল আপডেট হয়েছে");
-          const fallbackIdx = Math.min(currentIndex, CHANNELS.length - 1);
-          playChannelByIndex(fallbackIdx, true);
+          playChannelByIndex(Math.min(currentIndex, CHANNELS.length - 1), true);
         } else {
           playChannelByIndex(0, true);
         }
       } catch (err) {
         lastChannelLoadError = (err && err.name === "AbortError")
-          ? "লোড টাইমআউট হয়েছে"
-          : ((err && err.message) ? err.message : "নেটওয়ার্ক ত্রুটি");
+          ? "লোড টাইমআউট হয়েছে"
+          : ((err && err.message) ? err.message : "নেটওয়ার্ক ত্রুটি");
         renderGrid();
       }
     }
 
+    // [SECTION 2C: FAST PLAYER ENGINE, HLS PREWARM & FULLSCREEN]
     video.addEventListener("volumechange", syncControlButtonsUI);
-    video.addEventListener("play", () => {
-      userPaused = false;
-      syncControlButtonsUI();
-    });
+    video.addEventListener("play", () => { userPaused = false; syncControlButtonsUI(); });
     video.addEventListener("pause", syncControlButtonsUI);
 
     function togglePlayPause() {
@@ -1930,9 +1963,7 @@
         userPaused = false;
         video.muted = false;
         if (video.volume === 0) video.volume = 1.0;
-        if (hls) {
-          try { hls.startLoad(); } catch (_e) {}
-        }
+        if (hls) { try { hls.startLoad(); } catch (_e) {} }
         video.play().catch(() => {});
         showOsd("PLAY");
       } else {
@@ -1967,10 +1998,7 @@
 
     function enterFrameFullscreen() {
       if (isFullscreenActive()) return;
-      if (popupPipActive) {
-        popupPipActive = false;
-        syncPipUI();
-      }
+      if (popupPipActive) { popupPipActive = false; syncPipUI(); }
       const req =
         videoFrame.requestFullscreen ||
         videoFrame.webkitRequestFullscreen ||
@@ -1981,14 +2009,10 @@
         try {
           const promise = req.call(videoFrame);
           if (promise && typeof promise.catch === "function") {
-            promise.catch(() => {
-              if (!getNativeFullscreenElement()) applyPseudoFullscreen(true);
-            });
+            promise.catch(() => { if (!getNativeFullscreenElement()) applyPseudoFullscreen(true); });
           }
           setTimeout(() => {
-            if (!getNativeFullscreenElement() && !pseudoFullscreen) {
-              applyPseudoFullscreen(true);
-            }
+            if (!getNativeFullscreenElement() && !pseudoFullscreen) applyPseudoFullscreen(true);
           }, 80);
           return;
         } catch (_e) {}
@@ -2014,15 +2038,10 @@
       if (nativeEl && exitFn) {
         try {
           const promise = exitFn.call(document);
-          if (promise && typeof promise.catch === "function") {
-            promise.catch(() => {});
-          }
+          if (promise && typeof promise.catch === "function") promise.catch(() => {});
         } catch (_e) {}
       }
-
-      if (wasPseudo || !nativeEl) {
-        syncFullscreenStateUI();
-      }
+      if (wasPseudo || !nativeEl) syncFullscreenStateUI();
     }
 
     function toggleFrameFullscreen() {
@@ -2033,7 +2052,7 @@
     function syncFullscreenStateUI() {
       if (fsSyncLock) return;
       fsSyncLock = true;
-      requestAnimationFrame(() => {
+      const runSync = () => {
         const active = isFullscreenActive();
         document.body.classList.toggle("is-tv-fullscreen", active);
         fsBtn.textContent = active ? "🗗" : "⛶";
@@ -2042,53 +2061,37 @@
           try { videoFrame.focus({ preventScroll: true }); } catch (_e) {}
         }
         fsSyncLock = false;
-      });
+      };
+      if (typeof requestAnimationFrame === "function") {
+        requestAnimationFrame(runSync);
+      } else {
+        setTimeout(runSync, 16);
+      }
     }
 
-    function onFullscreenChange() {
-      syncFullscreenStateUI();
-    }
+    function onFullscreenChange() { syncFullscreenStateUI(); }
 
     videoFrame.addEventListener("click", (e) => {
-      if (
-        e.target &&
-        e.target.closest &&
-        (
-          e.target.closest("#bottomControls") ||
-          e.target.closest("#pipCloseBtn")
-        )
-      ) {
+      if (e.target && e.target.closest && (e.target.closest("#bottomControls") || e.target.closest("#pipCloseBtn"))) {
         return;
       }
       e.preventDefault();
       e.stopPropagation();
-
       try { videoFrame.focus({ preventScroll: true }); } catch (_e) {}
-
       if (popupPipActive && !nativeVideoPipActive) {
         pipDidDrag = false;
         keepPipAlwaysOnTop();
         return;
       }
-
       if (clickTimer) clearTimeout(clickTimer);
-      clickTimer = setTimeout(() => {
-        clickTimer = null;
-        togglePlayPause();
-      }, 220);
+      clickTimer = setTimeout(() => { clickTimer = null; togglePlayPause(); }, 180);
     });
 
     video.addEventListener("dblclick", (e) => {
       e.preventDefault();
       e.stopPropagation();
-      if (clickTimer) {
-        clearTimeout(clickTimer);
-        clickTimer = null;
-      }
-      if (isAnyPipActive()) {
-        closePopupPipToMainPage();
-        return;
-      }
+      if (clickTimer) { clearTimeout(clickTimer); clickTimer = null; }
+      if (isAnyPipActive()) { closePopupPipToMainPage(); return; }
       toggleFrameFullscreen();
     });
 
@@ -2097,20 +2100,9 @@
     document.addEventListener("mozfullscreenchange", onFullscreenChange);
     document.addEventListener("MSFullscreenChange", onFullscreenChange);
 
-    muteBtn.addEventListener("click", (e) => {
-      e.stopPropagation();
-      toggleMuteSound();
-    });
-
-    playPauseBtn.addEventListener("click", (e) => {
-      e.stopPropagation();
-      togglePlayPause();
-    });
-
-    fsBtn.addEventListener("click", (e) => {
-      e.stopPropagation();
-      toggleFrameFullscreen();
-    });
+    muteBtn.addEventListener("click", (e) => { e.stopPropagation(); toggleMuteSound(); });
+    playPauseBtn.addEventListener("click", (e) => { e.stopPropagation(); togglePlayPause(); });
+    fsBtn.addEventListener("click", (e) => { e.stopPropagation(); toggleFrameFullscreen(); });
 
     logoGrid.addEventListener("wheel", (e) => {
       if (logoGrid.scrollHeight > logoGrid.clientHeight) {
@@ -2119,7 +2111,7 @@
       }
     }, { passive: false });
 
-    function showOsd(text, durationMs = 2200) {
+    function showOsd(text, durationMs = 1800) {
       tvOsd.textContent = text;
       tvOsd.classList.add("show");
       if (osdTimer) clearTimeout(osdTimer);
@@ -2139,19 +2131,13 @@
       topLogoWrap.innerHTML = "";
       const cleanLogo = (channel.logo || "").trim();
       const fallbackBadge = createAutoBadge(channel);
-      if (!cleanLogo) {
-        topLogoWrap.appendChild(fallbackBadge);
-        return;
-      }
+      if (!cleanLogo) { topLogoWrap.appendChild(fallbackBadge); return; }
       const img = document.createElement("img");
       img.className = "top-logo-img";
       img.alt = channel.name;
       img.referrerPolicy = "no-referrer";
       img.src = cleanLogo;
-      img.onerror = () => {
-        topLogoWrap.innerHTML = "";
-        topLogoWrap.appendChild(fallbackBadge);
-      };
+      img.onerror = () => { topLogoWrap.innerHTML = ""; topLogoWrap.appendChild(fallbackBadge); };
       topLogoWrap.appendChild(img);
     }
 
@@ -2175,6 +2161,52 @@
       video.style.display = "block";
     }
 
+    function createFastHlsInstance(url) {
+      const maxBuf = APP_HOST_CTX.isTvApp ? 6 : 4;
+      const instance = new Hls({
+        enableWorker: true,
+        lowLatencyMode: false,
+        startLevel: -1,
+        capLevelToPlayerSize: false,
+        maxBufferLength: maxBuf,
+        maxMaxBufferLength: 12,
+        maxBufferSize: 16 * 1000 * 1000,
+        backBufferLength: 2,
+        fragLoadingTimeOut: 3500,
+        manifestLoadingTimeOut: 3500,
+        levelLoadingTimeOut: 3500,
+        abrEwmaDefaultEstimate: 5000000,
+        abrBandWidthFactor: 0.95,
+        abrBandWidthUpFactor: 0.95
+      });
+      instance.loadSource(url);
+      return instance;
+    }
+
+    function prewarmAdjacentStreams(baseIdx) {
+      if (typeof Hls === "undefined" || !Hls.isSupported() || !CHANNELS.length) return;
+      const candidates = [baseIdx + 1, baseIdx - 1];
+      const activeUrls = new Set();
+      candidates.forEach((rawIdx) => {
+        const idx = ((rawIdx % CHANNELS.length) + CHANNELS.length) % CHANNELS.length;
+        const u = String(CHANNELS[idx]?.url || "").trim();
+        if (!u || isM3uPlaylistUrl(u) || getYouTubeEmbedUrl(u, false) || getFacebookEmbedUrl(u, false)) return;
+        activeUrls.add(u);
+        if (!preparedHlsInstances.has(u)) {
+          try {
+            const warmInst = createFastHlsInstance(u);
+            preparedHlsInstances.set(u, warmInst);
+          } catch (_e) {}
+        }
+      });
+      preparedHlsInstances.forEach((inst, u) => {
+        if (!activeUrls.has(u)) {
+          try { inst.stopLoad(); inst.destroy(); } catch (_e) {}
+          preparedHlsInstances.delete(u);
+        }
+      });
+    }
+
     function startPlayback(seq, fromUserAction) {
       if (seq !== switchSeq || userPaused) return;
       video.muted = false;
@@ -2195,11 +2227,9 @@
       stallTimer = setInterval(() => {
         if (seq !== switchSeq || isEmbedMode || userPaused) return;
         if (!video.paused && video.readyState < 2) {
-          try {
-            if (instance) instance.startLoad();
-          } catch (_e) {}
+          try { if (instance) instance.startLoad(); } catch (_e) {}
         }
-      }, 2000);
+      }, 1200);
     }
 
     video.addEventListener("waiting", () => {
@@ -2253,10 +2283,7 @@
       });
 
       cleanupPlayer();
-      if (!streamUrl) {
-        isEmbedMode = false;
-        return;
-      }
+      if (!streamUrl) { isEmbedMode = false; return; }
 
       if (isM3uPlaylistUrl(streamUrl)) {
         try {
@@ -2290,36 +2317,26 @@
       isEmbedMode = false;
       video.style.display = "block";
       embedFrame.style.display = "none";
-
       video.muted = false;
       if (video.volume === 0) video.volume = 1.0;
       syncControlButtonsUI();
 
-      if (Hls.isSupported()) {
-        const instance = new Hls({
-          enableWorker: true,
-          lowLatencyMode: false,
-          startLevel: -1,
-          capLevelToPlayerSize: false,
-          maxBufferLength: 3,
-          maxMaxBufferLength: 10,
-          maxBufferSize: 12 * 1000 * 1000,
-          backBufferLength: 3,
-          fragLoadingTimeOut: 4000,
-          manifestLoadingTimeOut: 4000,
-          levelLoadingTimeOut: 4000,
-          abrEwmaDefaultEstimate: 3500000,
-          abrBandWidthFactor: 0.92,
-          abrBandWidthUpFactor: 0.9
-        });
+      if (typeof Hls !== "undefined" && Hls.isSupported()) {
+        let instance = preparedHlsInstances.get(streamUrl) || null;
+        if (instance) {
+          preparedHlsInstances.delete(streamUrl);
+        } else {
+          instance = createFastHlsInstance(streamUrl);
+        }
         hls = instance;
         armStallGuard(seq, instance);
 
-        instance.on(Hls.Events.MANIFEST_PARSED, () => {
+        const attachAndStart = () => {
           if (seq !== switchSeq || userPaused) return;
           startPlayback(seq, fromUserAction);
-        });
+        };
 
+        instance.on(Hls.Events.MANIFEST_PARSED, attachAndStart);
         instance.on(Hls.Events.ERROR, (_event, data) => {
           if (seq !== switchSeq || !data.fatal || userPaused) return;
           errorRetries += 1;
@@ -2330,29 +2347,30 @@
           clearTimers();
         });
 
-        instance.loadSource(streamUrl);
         instance.attachMedia(video);
-      } else if (video.canPlayType("application/vnd.apple.mpegurl")) {
+        if (instance.levels && instance.levels.length > 0) {
+          attachAndStart();
+        }
+      } else {
         video.src = streamUrl;
-        video.addEventListener("loadedmetadata", function onMeta() {
-          video.removeEventListener("loadedmetadata", onMeta);
+        const onReady = () => {
           if (seq !== switchSeq || userPaused) return;
           startPlayback(seq, fromUserAction);
-        });
+        };
+        video.addEventListener("loadedmetadata", onReady, { once: true });
+        video.addEventListener("canplay", onReady, { once: true });
       }
+
+      prewarmAdjacentStreams(currentIndex);
     }
 
     function stepCategoryChannel(step) {
       if (!CHANNELS.length) return;
       const visible = getOrderedChannelEntries();
-      if (!visible.length) {
-        playChannelByIndex(currentIndex + step, false);
-        return;
-      }
+      if (!visible.length) { playChannelByIndex(currentIndex + step, false); return; }
       const pos = visible.findIndex(item => item.idx === currentIndex);
       if (pos >= 0) {
-        const nextPos = (pos + step + visible.length) % visible.length;
-        playChannelByIndex(visible[nextPos].idx, false);
+        playChannelByIndex(visible[(pos + step + visible.length) % visible.length].idx, false);
       } else {
         playChannelByIndex(visible[0].idx, false);
       }
@@ -2392,9 +2410,7 @@
       img.decoding = "async";
       img.referrerPolicy = "no-referrer";
       img.src = cleanLogo;
-      img.onerror = () => {
-        if (img.parentNode) img.parentNode.replaceChild(autoEl, img);
-      };
+      img.onerror = () => { if (img.parentNode) img.parentNode.replaceChild(autoEl, img); };
       return img;
     }
 
@@ -2410,8 +2426,7 @@
 
     function renderCategoryTabs() {
       catTabs.innerHTML = "";
-      const cats = getCategoryList();
-      cats.forEach(cat => {
+      getCategoryList().forEach(cat => {
         const btn = document.createElement("button");
         btn.type = "button";
         btn.tabIndex = 0;
@@ -2443,7 +2458,6 @@
         retryBtn.addEventListener("click", () => loadChannelsFromSheet(false));
         emptyBox.appendChild(document.createElement("br"));
         emptyBox.appendChild(retryBtn);
-
         logoGrid.appendChild(emptyBox);
         return;
       }
@@ -2483,24 +2497,16 @@
       const curTvFocus = document.querySelector(".rcc-tv-focus");
       if (curTvFocus && !document.body.contains(curTvFocus)) {
         const fallbackTile = logoGrid.querySelector(".tile-btn.active") || logoGrid.querySelector(".tile-btn");
-        if (fallbackTile) {
-          setTvFocusElement(fallbackTile, false);
-        }
+        if (fallbackTile) setTvFocusElement(fallbackTile, false);
       }
     }
 
+    // [SECTION 2D: SMART TV D-PAD / REMOTE, HOST BRIDGE & BOOTSTRAP]
     function getFocusableElements() {
       const selectors = [
-        "#topNavLinks a[data-cat]",
-        "#prevChBtn",
-        "#nextChBtn",
-        "#muteBtn",
-        "#playPauseBtn",
-        "#pipBtn",
-        "#fsBtn",
-        "#catTabs .cat-btn",
-        "#logoGrid .tile-btn",
-        "#logoGrid .retry-btn"
+        "#topNavLinks a[data-cat]", "#prevChBtn", "#nextChBtn",
+        "#muteBtn", "#playPauseBtn", "#pipBtn", "#fsBtn",
+        "#catTabs .cat-btn", "#logoGrid .tile-btn", "#logoGrid .retry-btn"
       ].join(", ");
       return Array.from(document.querySelectorAll(selectors)).filter((el) => {
         if (!el || el.offsetParent === null) return false;
@@ -2511,9 +2517,7 @@
 
     function setTvFocusElement(targetEl, moveDomFocus = true) {
       if (!targetEl) return;
-      document.querySelectorAll(".rcc-tv-focus").forEach((el) => {
-        el.classList.remove("rcc-tv-focus");
-      });
+      document.querySelectorAll(".rcc-tv-focus").forEach((el) => el.classList.remove("rcc-tv-focus"));
       targetEl.classList.add("rcc-tv-focus");
       if (moveDomFocus) {
         try { targetEl.focus({ preventScroll: true }); } catch (_e) {
@@ -2539,7 +2543,6 @@
       const curRect = currentEl.getBoundingClientRect();
       const curCx = curRect.left + curRect.width / 2;
       const curCy = curRect.top + curRect.height / 2;
-
       let bestEl = null;
       let bestScore = Infinity;
 
@@ -2551,35 +2554,23 @@
         const cy = r.top + r.height / 2;
         const dx = cx - curCx;
         const dy = cy - curCy;
-
-        let valid = false;
-        let primary = 0;
-        let secondary = 0;
+        let valid = false, primary = 0, secondary = 0;
 
         if (direction === "ArrowRight") {
           valid = dx > 6 && Math.abs(dy) < Math.max(curRect.height, r.height) * 1.1;
-          primary = dx;
-          secondary = Math.abs(dy) * 2.5;
+          primary = dx; secondary = Math.abs(dy) * 2.5;
         } else if (direction === "ArrowLeft") {
           valid = dx < -6 && Math.abs(dy) < Math.max(curRect.height, r.height) * 1.1;
-          primary = -dx;
-          secondary = Math.abs(dy) * 2.5;
+          primary = -dx; secondary = Math.abs(dy) * 2.5;
         } else if (direction === "ArrowDown") {
-          valid = dy > 6;
-          primary = dy;
-          secondary = Math.abs(dx) * 1.4;
+          valid = dy > 6; primary = dy; secondary = Math.abs(dx) * 1.4;
         } else if (direction === "ArrowUp") {
-          valid = dy < -6;
-          primary = -dy;
-          secondary = Math.abs(dx) * 1.4;
+          valid = dy < -6; primary = -dy; secondary = Math.abs(dx) * 1.4;
         }
 
         if (!valid) continue;
         const score = primary + secondary;
-        if (score < bestScore) {
-          bestScore = score;
-          bestEl = cand;
-        }
+        if (score < bestScore) { bestScore = score; bestEl = cand; }
       }
 
       if (!bestEl) {
@@ -2587,16 +2578,12 @@
         const step = (direction === "ArrowRight" || direction === "ArrowDown") ? 1 : -1;
         bestEl = list[(curIdx + step + list.length) % list.length];
       }
-
       setTvFocusElement(bestEl, true);
       return true;
     }
 
     function commitDigitSearchNow() {
-      if (digitTimer) {
-        clearTimeout(digitTimer);
-        digitTimer = null;
-      }
+      if (digitTimer) { clearTimeout(digitTimer); digitTimer = null; }
       if (!digitBuffer) return;
       const targetNum = parseInt(digitBuffer, 10);
       digitBuffer = "";
@@ -2614,35 +2601,17 @@
     function isChannelUpKey(key, code) {
       const k = String(key || "").toLowerCase();
       return (
-        k === "pageup" ||
-        k === "channelup" ||
-        k === "mediatracknext" ||
-        k === "tracknext" ||
-        k === "next" ||
-        code === 33 ||
-        code === 166 ||
-        code === 176 ||
-        code === 427 ||
-        code === 222 ||
-        code === 19
+        k === "pageup" || k === "channelup" || k === "mediatracknext" || k === "tracknext" || k === "next" ||
+        code === 33 || code === 166 || code === 176 || code === 427 || code === 222 || code === 19
       );
     }
 
     function isChannelDownKey(key, code) {
       const k = String(key || "").toLowerCase();
       return (
-        k === "pagedown" ||
-        k === "channeldown" ||
-        k === "mediatrackprevious" ||
-        k === "trackprevious" ||
-        k === "prev" ||
-        k === "previous" ||
-        code === 34 ||
-        code === 167 ||
-        code === 177 ||
-        code === 428 ||
-        code === 223 ||
-        code === 21
+        k === "pagedown" || k === "channeldown" || k === "mediatrackprevious" || k === "trackprevious" ||
+        k === "prev" || k === "previous" ||
+        code === 34 || code === 167 || code === 177 || code === 428 || code === 223 || code === 21
       );
     }
 
@@ -2664,78 +2633,41 @@
       const activeTag = activeEl ? activeEl.tagName : "";
 
       if (
-        key === "Escape" ||
-        key === "Backspace" ||
-        key === "BrowserBack" ||
-        key === "GoBack" ||
-        code === 4 ||
-        code === 27 ||
-        code === 461 ||
-        code === 10009
+        key === "Escape" || key === "Backspace" || key === "BrowserBack" || key === "GoBack" ||
+        code === 4 || code === 27 || code === 461 || code === 10009
       ) {
         if (digitBuffer) {
-          e.preventDefault();
-          e.stopPropagation();
+          e.preventDefault(); e.stopPropagation();
           if (digitTimer) { clearTimeout(digitTimer); digitTimer = null; }
           digitBuffer = "";
           tvOsd.classList.remove("show");
           return;
         }
-        if (inFs) {
-          e.preventDefault();
-          e.stopPropagation();
-          exitFrameFullscreen();
-          return;
-        }
-        if (isAnyPipActive()) {
-          e.preventDefault();
-          e.stopPropagation();
-          closePopupPipToMainPage();
-          return;
-        }
+        if (inFs) { e.preventDefault(); e.stopPropagation(); exitFrameFullscreen(); return; }
+        if (isAnyPipActive()) { e.preventDefault(); e.stopPropagation(); closePopupPipToMainPage(); return; }
       }
 
       if (isChannelUpKey(key, code)) {
-        e.preventDefault();
-        e.stopPropagation();
-        nextChannel();
-        if (popupPipActive && !nativeVideoPipActive) {
-          keepPipAlwaysOnTop();
-          try { videoFrame.focus({ preventScroll: true }); } catch (_e) {}
-        }
+        e.preventDefault(); e.stopPropagation(); nextChannel();
+        if (popupPipActive && !nativeVideoPipActive) { keepPipAlwaysOnTop(); try { videoFrame.focus({ preventScroll: true }); } catch (_e) {} }
         return;
       }
 
       if (isChannelDownKey(key, code)) {
-        e.preventDefault();
-        e.stopPropagation();
-        prevChannel();
-        if (popupPipActive && !nativeVideoPipActive) {
-          keepPipAlwaysOnTop();
-          try { videoFrame.focus({ preventScroll: true }); } catch (_e) {}
-        }
+        e.preventDefault(); e.stopPropagation(); prevChannel();
+        if (popupPipActive && !nativeVideoPipActive) { keepPipAlwaysOnTop(); try { videoFrame.focus({ preventScroll: true }); } catch (_e) {} }
         return;
       }
 
       if (inFs || isAnyPipActive()) {
         if (key === "ArrowUp" || code === 38) {
-          e.preventDefault();
-          e.stopPropagation();
-          nextChannel();
-          if (popupPipActive && !nativeVideoPipActive) {
-            keepPipAlwaysOnTop();
-            try { videoFrame.focus({ preventScroll: true }); } catch (_e) {}
-          }
+          e.preventDefault(); e.stopPropagation(); nextChannel();
+          if (popupPipActive && !nativeVideoPipActive) { keepPipAlwaysOnTop(); try { videoFrame.focus({ preventScroll: true }); } catch (_e) {} }
           return;
         }
         if (key === "ArrowDown" || code === 40) {
-          e.preventDefault();
-          e.stopPropagation();
-          prevChannel();
-          if (popupPipActive && !nativeVideoPipActive) {
-            keepPipAlwaysOnTop();
-            try { videoFrame.focus({ preventScroll: true }); } catch (_e) {}
-          }
+          e.preventDefault(); e.stopPropagation(); prevChannel();
+          if (popupPipActive && !nativeVideoPipActive) { keepPipAlwaysOnTop(); try { videoFrame.focus({ preventScroll: true }); } catch (_e) {} }
           return;
         }
       } else {
@@ -2744,48 +2676,32 @@
         else if (key === "ArrowDown" || code === 40) arrowDir = "ArrowDown";
         else if (key === "ArrowLeft" || code === 37) arrowDir = "ArrowLeft";
         else if (key === "ArrowRight" || code === 39) arrowDir = "ArrowRight";
-
-        if (arrowDir) {
-          e.preventDefault();
-          e.stopPropagation();
-          moveTvFocusByArrow(arrowDir);
-          return;
-        }
+        if (arrowDir) { e.preventDefault(); e.stopPropagation(); moveTvFocusByArrow(arrowDir); return; }
       }
 
-      // স্মার্ট টিভি / টিভি বক্সে ডি-প্যাড বা এন্টার দিয়ে ফোকাস থাকা বাটন সক্রিয় করা
       if (key === "Enter" || code === 13 || code === 23 || code === 66) {
-        const tvTarget = document.querySelector(".rcc-tv-focus") || (document.activeElement && document.activeElement !== document.body ? document.activeElement : null);
+        const tvTarget = document.querySelector(".rcc-tv-focus") ||
+          (document.activeElement && document.activeElement !== document.body ? document.activeElement : null);
         if (tvTarget && typeof tvTarget.click === "function") {
-          e.preventDefault();
-          e.stopPropagation();
-          tvTarget.click();
-          return;
+          e.preventDefault(); e.stopPropagation(); tvTarget.click(); return;
         }
       }
 
       if (key === "AudioVolumeMute" || code === 181 || key === "m" || key === "M") {
-        e.preventDefault();
-        e.stopPropagation();
-        toggleMuteSound();
-        return;
+        e.preventDefault(); e.stopPropagation(); toggleMuteSound(); return;
       }
 
       if (!isEmbedMode && (key === "MediaPlayPause" || code === 179 || key === "k" || key === "K")) {
-        e.preventDefault();
-        e.stopPropagation();
-        togglePlayPause();
-        return;
+        e.preventDefault(); e.stopPropagation(); togglePlayPause(); return;
       }
 
       const digitChar = extractDigitFromKey(key, code);
       if (digitChar && activeTag !== "INPUT" && activeTag !== "TEXTAREA" && activeTag !== "SELECT") {
-        e.preventDefault();
-        e.stopPropagation();
+        e.preventDefault(); e.stopPropagation();
         digitBuffer += digitChar;
         const previewCh = CHANNELS[parseInt(digitBuffer, 10) - 1];
         const previewLabel = previewCh ? `CH ${digitBuffer} - ${previewCh.name}` : `CH ${digitBuffer}...`;
-        showOsd(previewLabel, NUMBER_SEARCH_DELAY_MS + 600);
+        showOsd(previewLabel, NUMBER_SEARCH_DELAY_MS + 500);
         if (digitTimer) clearTimeout(digitTimer);
         digitTimer = setTimeout(commitDigitSearchNow, NUMBER_SEARCH_DELAY_MS);
       }
@@ -2809,55 +2725,30 @@
     function startSheetAutoSync() {
       if (sheetSyncTimer) clearInterval(sheetSyncTimer);
       sheetSyncTimer = setInterval(() => {
-        if (!document.hidden) {
-          loadChannelsFromSheet(true);
-        }
+        if (!document.hidden) loadChannelsFromSheet(true);
       }, SHEET_SYNC_INTERVAL_MS);
 
       document.addEventListener("visibilitychange", () => {
-        if (!document.hidden) {
-          loadChannelsFromSheet(true);
-        }
+        if (!document.hidden) loadChannelsFromSheet(true);
       });
     }
 
     function applyAppCustomization(opts = {}) {
       if (!opts || typeof opts !== "object") return;
       customAppConfig = { ...customAppConfig, ...opts };
-
-      if (typeof opts.hideTopNav === "boolean") {
-        document.querySelector(".topnav").style.display = opts.hideTopNav ? "none" : "";
-      }
-      if (typeof opts.hideChannels === "boolean") {
-        document.querySelector(".channels-card").style.display = opts.hideChannels ? "none" : "";
-      }
-      if (typeof opts.hideHeader === "boolean") {
-        document.querySelector(".player-header").style.display = opts.hideHeader ? "none" : "";
-      }
+      if (typeof opts.hideTopNav === "boolean") document.querySelector(".topnav").style.display = opts.hideTopNav ? "none" : "";
+      if (typeof opts.hideChannels === "boolean") document.querySelector(".channels-card").style.display = opts.hideChannels ? "none" : "";
+      if (typeof opts.hideHeader === "boolean") document.querySelector(".player-header").style.display = opts.hideHeader ? "none" : "";
       if (typeof opts.accentColor === "string" && opts.accentColor.trim()) {
         document.documentElement.style.setProperty("--rcc-accent", opts.accentColor.trim());
       }
-      if (typeof opts.category === "string" && opts.category.trim()) {
-        setActiveCategory(opts.category.trim());
-      }
-      if (Number(opts.channel) > 0 && CHANNELS.length) {
-        playChannelByIndex(Number(opts.channel) - 1, false);
-      }
-      if (opts.ticker !== undefined) {
-        applyTickerText(opts.ticker);
-      }
-      if (typeof opts.muted === "boolean" && !isEmbedMode) {
-        video.muted = opts.muted;
-        syncControlButtonsUI();
-      }
-      if (typeof opts.pip === "boolean") {
-        if (opts.pip) openPopupPip();
-        else closePopupPipToMainPage();
-      }
-      if (typeof opts.fullscreen === "boolean") {
-        if (opts.fullscreen) enterFrameFullscreen();
-        else exitFrameFullscreen();
-      }
+      if (typeof opts.category === "string" && opts.category.trim()) setActiveCategory(opts.category.trim());
+      if (Number(opts.channel) > 0 && CHANNELS.length) playChannelByIndex(Number(opts.channel) - 1, false);
+      if (opts.ticker !== undefined) applyTickerText(opts.ticker);
+      if (typeof opts.muted === "boolean" && !isEmbedMode) { video.muted = opts.muted; syncControlButtonsUI(); }
+      if (typeof opts.pip === "boolean") { if (opts.pip) openPopupPip(); else closePopupPipToMainPage(); }
+      if (typeof opts.fullscreen === "boolean") { if (opts.fullscreen) enterFrameFullscreen(); else exitFrameFullscreen(); }
+      syncTopNavStickyOffset();
     }
 
     function applyUrlAppParams() {
@@ -2883,37 +2774,22 @@
         if (hideList === "1" || hideList === "true") initOpts.hideChannels = true;
         if (pip === "1" || pip === "true") initOpts.pip = true;
         if (fs === "1" || fs === "true") initOpts.fullscreen = true;
-
-        if (Object.keys(initOpts).length) {
-          applyAppCustomization(initOpts);
-        }
+        if (Object.keys(initOpts).length) applyAppCustomization(initOpts);
       } catch (_e) {}
     }
 
     window.addEventListener("message", (event) => {
       const data = event && event.data;
-      if (!data || typeof data !== "object") return;
-      if (data.source === "RCC_TV_APP") return;
-
-      if (data.type === "RCC_TV_CUSTOMIZE" || data.action === "customize") {
-        applyAppCustomization(data.payload || data);
-      } else if (data.action === "nextChannel") {
-        nextChannel();
-      } else if (data.action === "prevChannel") {
-        prevChannel();
-      } else if (data.action === "playChannel" && Number(data.channel) > 0) {
-        playChannelByIndex(Number(data.channel) - 1, false);
-      } else if (data.action === "setCategory" && data.category) {
-        setActiveCategory(String(data.category));
-      } else if (data.action === "togglePip") {
-        togglePopupPip();
-      } else if (data.action === "toggleFullscreen") {
-        toggleFrameFullscreen();
-      } else if (data.action === "toggleMute") {
-        toggleMuteSound();
-      } else if (data.action === "setTicker") {
-        applyTickerText(data.text);
-      }
+      if (!data || typeof data !== "object" || data.source === "RCC_TV_APP") return;
+      if (data.type === "RCC_TV_CUSTOMIZE" || data.action === "customize") applyAppCustomization(data.payload || data);
+      else if (data.action === "nextChannel") nextChannel();
+      else if (data.action === "prevChannel") prevChannel();
+      else if (data.action === "playChannel" && Number(data.channel) > 0) playChannelByIndex(Number(data.channel) - 1, false);
+      else if (data.action === "setCategory" && data.category) setActiveCategory(String(data.category));
+      else if (data.action === "togglePip") togglePopupPip();
+      else if (data.action === "toggleFullscreen") toggleFrameFullscreen();
+      else if (data.action === "toggleMute") toggleMuteSound();
+      else if (data.action === "setTicker") applyTickerText(data.text);
     });
 
     window.RCC_TV_APP = {
@@ -2932,6 +2808,7 @@
       customize: applyAppCustomization,
       getState: () => ({
         isEmbeddedApp: APP_HOST_CTX.isEmbeddedApp,
+        platformMode: APP_HOST_CTX.platformMode,
         currentChannel: currentIndex + 1,
         totalChannels: CHANNELS.length,
         activeCategory,
@@ -2942,24 +2819,68 @@
       })
     };
 
+    window.RCC_MOBILE_BRIDGE = {
+      setAutoFullscreen: function (enable, nativeHasPlaying) {
+        if (!enable) {
+          document.documentElement.classList.remove("rcc-mobile-landscape-fs");
+          document.body.classList.remove("rcc-mobile-landscape-fs");
+          if (isFullscreenActive()) {
+            exitFrameFullscreen();
+          }
+          return;
+        }
+
+        var playing = Boolean(nativeHasPlaying);
+        if (!playing && video && !video.paused && !video.ended && video.readyState > 0) {
+          playing = true;
+        }
+        if (!playing && isEmbedMode && embedFrame && embedFrame.src && embedFrame.offsetParent !== null) {
+          playing = true;
+        }
+
+        if (playing) {
+          document.documentElement.classList.add("rcc-mobile-landscape-fs");
+          document.body.classList.add("rcc-mobile-landscape-fs");
+          if (!isFullscreenActive()) {
+            enterFrameFullscreen();
+          }
+        } else {
+          document.documentElement.classList.remove("rcc-mobile-landscape-fs");
+          document.body.classList.remove("rcc-mobile-landscape-fs");
+        }
+      }
+    };
+
+    window.addEventListener("orientationchange", function () {
+      setTimeout(function () {
+        syncTopNavStickyOffset();
+        var isLand = window.innerWidth > window.innerHeight;
+        if (window.RCC_MOBILE_BRIDGE && typeof window.RCC_MOBILE_BRIDGE.setAutoFullscreen === "function") {
+          window.RCC_MOBILE_BRIDGE.setAutoFullscreen(isLand, false);
+        }
+      }, 150);
+    });
+
     const initialCache = readCachedChannels();
     if (initialCache && Array.isArray(initialCache.channels) && initialCache.channels.length) {
       CHANNELS = normalizeSequentialList(initialCache.channels, ++listSequenceCounter);
       lastSheetSignature = initialCache.signature || buildChannelsSignature(CHANNELS);
     }
 
+    syncTopNavStickyOffset();
     applyTickerText();
     syncControlButtonsUI();
     renderCategoryTabs();
     renderGrid();
     if (CHANNELS.length) {
       playChannelByIndex(0, true);
+      prewarmAdjacentStreams(0);
     }
     applyUrlAppParams();
     loadM3uPlaylist(DEFAULT_M3U_URL);
     loadChannelsFromSheet(Boolean(CHANNELS.length));
     startSheetAutoSync();
-    emitToHostApp("ready", { isEmbeddedApp: APP_HOST_CTX.isEmbeddedApp });
+    emitToHostApp("ready", { isEmbeddedApp: APP_HOST_CTX.isEmbeddedApp, platformMode: APP_HOST_CTX.platformMode });
   </script>
 </body>
 </html>
