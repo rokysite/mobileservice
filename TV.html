@@ -417,7 +417,7 @@
           <div class="osd" id="osd"></div>
           <button type="button" class="pip-close-btn" id="pipCloseBtn" title="Close PiP">&times;</button>
           <video id="video" autoplay playsinline preload="auto"></video>
-          <iframe id="embedFrame" allow="autoplay; fullscreen; encrypted-media; picture-in-picture" referrerpolicy="strict-origin-when-cross-origin" allowfullscreen></iframe>
+          <iframe id="embedFrame" allow="accelerometer; autoplay; clipboard-write; encrypted-media; gyroscope; picture-in-picture; web-share" allowfullscreen></iframe>
 
           <div class="ticker-overlay" id="tickerOverlay">
             <div class="ticker-track" id="tickerTrack"></div>
@@ -444,7 +444,7 @@
   <script>
     (function () {
       var GAS_WEB_APP_URL = "https://script.google.com/macros/s/AKfycbyKjWZd9Vdeky_48EZIVlEAiV93qjZNYrv3xhHXotlOqozcB6FOCTnTBw8hJae650C85g/exec";
-      var CACHE_KEY = "rokysmart_tv_channels_v14";
+      var CACHE_KEY = "rokysmart_tv_channels_v15";
       var NUMBER_DELAY_MS = 900;
       var CONTROLS_HIDE_MS = 4000;
       var TICKER_INTERVAL_MS = 15 * 60 * 1000;
@@ -576,7 +576,7 @@
           pipState.moved = false;
           return;
         }
-        if (e.target && (e.target.tagName === "BUTTON" || (e.target.closest && e.target.closest("button")))) return;
+        if (e.target && (e.target.tagName === "BUTTON" || e.target.tagName === "IFRAME" || (e.target.closest && e.target.closest("button")))) return;
         if (isPcBrowser) {
           setInputMode("mouse");
           if (!isEmbed) togglePlay();
@@ -645,7 +645,6 @@
         if (!isPcBrowser || !isPcPip) return;
         if (e.button !== 0) return;
         if (e.target === pipCloseBtn || (e.target.closest && e.target.closest("#pipCloseBtn"))) return;
-        if (isEmbed) return;
 
         var rect = screenWrap.getBoundingClientRect();
         var dir = detectEdgeDirection(rect, e.clientX, e.clientY);
@@ -660,9 +659,11 @@
         if (dir) {
           pipState.mode = "resize";
           pipState.dir = dir;
-        } else {
+        } else if (!isEmbed) {
           pipState.mode = "drag";
           pipState.dir = "";
+        } else {
+          return;
         }
         e.preventDefault();
       });
@@ -671,7 +672,7 @@
         if (isPcBrowser) setInputMode("mouse");
         wakeControls();
 
-        if (isPcBrowser && isPcPip && !pipState.mode && !isEmbed) {
+        if (isPcBrowser && isPcPip && !pipState.mode) {
           var rHover = screenWrap.getBoundingClientRect();
           if (e.clientX >= rHover.left && e.clientX <= rHover.right && e.clientY >= rHover.top && e.clientY <= rHover.bottom) {
             var hoverDir = detectEdgeDirection(rHover, e.clientX, e.clientY);
@@ -1082,20 +1083,16 @@
 
       function extractYouTubeId(rawUrl) {
         var u = String(rawUrl || "").trim();
-        var m = u.match(/(?:youtube\.com\/(?:watch\?.*v=|live\/|embed\/|shorts\/)|youtu\.be\/)([A-Za-z0-9_-]{6,})/);
-        return (m && m[1]) ? m[1] : "";
+        var m = u.match(/(?:youtube\.com\/(?:watch\?.*v=|live\/|embed\/|shorts\/|v\/|e\/)|youtu\.be\/|youtube-nocookie\.com\/embed\/)([A-Za-z0-9_-]{10,})/);
+        if (m && m[1]) return m[1].slice(0, 11);
+        var q = u.match(/[?&]v=([A-Za-z0-9_-]{10,})/);
+        return (q && q[1]) ? q[1].slice(0, 11) : "";
       }
 
       function getYouTubeEmbed(rawUrl) {
         var vid = extractYouTubeId(rawUrl);
         if (!vid) return "";
-        var originParam = "";
-        try {
-          if (window.location && window.location.origin && window.location.origin.indexOf("http") === 0) {
-            originParam = "&origin=" + encodeURIComponent(window.location.origin);
-          }
-        } catch (_e) {}
-        return "https://www.youtube.com/embed/" + vid + "?autoplay=1&playsinline=1&rel=0&modestbranding=1" + originParam;
+        return "https://www.youtube.com/embed/" + vid + "?autoplay=1&mute=1&playsinline=1&rel=0";
       }
 
       function destroyHls() {
@@ -1164,6 +1161,7 @@
           isEmbed = true;
           video.style.display = "none";
           embedFrame.style.display = "block";
+          embedFrame.removeAttribute("referrerpolicy");
           embedFrame.src = ytUrl;
           syncButtons();
           return;
