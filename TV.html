@@ -311,7 +311,7 @@
       margin-top: 4px;
     }
 
-    /* PC-only floating PiP mode: borderless round screen, resizable from any side */
+    /* Single borderless round floating PiP box over main screen */
     body.pc-browser.pc-pip-active .screen-wrap.pc-floating-pip {
       position: fixed;
       right: auto;
@@ -417,7 +417,7 @@
           <div class="osd" id="osd"></div>
           <button type="button" class="pip-close-btn" id="pipCloseBtn" title="Close PiP">&times;</button>
           <video id="video" autoplay playsinline preload="auto"></video>
-          <iframe id="embedFrame" allow="autoplay; fullscreen; encrypted-media" allowfullscreen></iframe>
+          <iframe id="embedFrame" allow="autoplay; fullscreen; encrypted-media; picture-in-picture" referrerpolicy="strict-origin-when-cross-origin" allowfullscreen></iframe>
 
           <div class="ticker-overlay" id="tickerOverlay">
             <div class="ticker-track" id="tickerTrack"></div>
@@ -444,7 +444,7 @@
   <script>
     (function () {
       var GAS_WEB_APP_URL = "https://script.google.com/macros/s/AKfycbyKjWZd9Vdeky_48EZIVlEAiV93qjZNYrv3xhHXotlOqozcB6FOCTnTBw8hJae650C85g/exec";
-      var CACHE_KEY = "rokysmart_tv_channels_v13";
+      var CACHE_KEY = "rokysmart_tv_channels_v14";
       var NUMBER_DELAY_MS = 900;
       var CONTROLS_HIDE_MS = 4000;
       var TICKER_INTERVAL_MS = 15 * 60 * 1000;
@@ -645,6 +645,7 @@
         if (!isPcBrowser || !isPcPip) return;
         if (e.button !== 0) return;
         if (e.target === pipCloseBtn || (e.target.closest && e.target.closest("#pipCloseBtn"))) return;
+        if (isEmbed) return;
 
         var rect = screenWrap.getBoundingClientRect();
         var dir = detectEdgeDirection(rect, e.clientX, e.clientY);
@@ -670,7 +671,7 @@
         if (isPcBrowser) setInputMode("mouse");
         wakeControls();
 
-        if (isPcBrowser && isPcPip && !pipState.mode) {
+        if (isPcBrowser && isPcPip && !pipState.mode && !isEmbed) {
           var rHover = screenWrap.getBoundingClientRect();
           if (e.clientX >= rHover.left && e.clientX <= rHover.right && e.clientY >= rHover.top && e.clientY <= rHover.bottom) {
             var hoverDir = detectEdgeDirection(rHover, e.clientX, e.clientY);
@@ -1079,13 +1080,22 @@
         }
       }
 
-      function getYouTubeEmbed(rawUrl) {
+      function extractYouTubeId(rawUrl) {
         var u = String(rawUrl || "").trim();
-        var vid = "";
-        var m1 = u.match(/(?:youtube\.com\/watch\?v=|youtu\.be\/|youtube\.com\/live\/|youtube\.com\/embed\/)([A-Za-z0-9_-]{6,})/);
-        if (m1 && m1[1]) vid = m1[1];
+        var m = u.match(/(?:youtube\.com\/(?:watch\?.*v=|live\/|embed\/|shorts\/)|youtu\.be\/)([A-Za-z0-9_-]{6,})/);
+        return (m && m[1]) ? m[1] : "";
+      }
+
+      function getYouTubeEmbed(rawUrl) {
+        var vid = extractYouTubeId(rawUrl);
         if (!vid) return "";
-        return "https://www.youtube-nocookie.com/embed/" + vid + "?autoplay=1&playsinline=1&rel=0";
+        var originParam = "";
+        try {
+          if (window.location && window.location.origin && window.location.origin.indexOf("http") === 0) {
+            originParam = "&origin=" + encodeURIComponent(window.location.origin);
+          }
+        } catch (_e) {}
+        return "https://www.youtube.com/embed/" + vid + "?autoplay=1&playsinline=1&rel=0&modestbranding=1" + originParam;
       }
 
       function destroyHls() {
@@ -1231,24 +1241,6 @@
         }
       }
 
-      function requestNativeVideoPipIfAvailable() {
-        try {
-          if (!isEmbed && document.pictureInPictureEnabled && typeof video.requestPictureInPicture === "function" && !document.pictureInPictureElement && video.readyState > 0) {
-            var req = video.requestPictureInPicture();
-            if (req && req.catch) req.catch(function () {});
-          }
-        } catch (_e) {}
-      }
-
-      function exitNativeVideoPipIfActive() {
-        try {
-          if (document.pictureInPictureElement && typeof document.exitPictureInPicture === "function") {
-            var ex = document.exitPictureInPicture();
-            if (ex && ex.catch) ex.catch(function () {});
-          }
-        } catch (_e) {}
-      }
-
       function setPcPip(enable) {
         if (!isPcBrowser) return;
         isPcPip = Boolean(enable);
@@ -1266,7 +1258,6 @@
           var vw = window.innerWidth || document.documentElement.clientWidth || 1024;
           var vh = window.innerHeight || document.documentElement.clientHeight || 768;
           applyPipGeometry(vw - 420 - 16, vh - 236 - 16, 420, 236);
-          requestNativeVideoPipIfAvailable();
         } else {
           setBodyClass("pc-pip-active", false);
           screenWrap.className = screenWrap.className.replace(/\bpc-floating-pip\b/g, "").trim();
@@ -1274,7 +1265,6 @@
           if (screenWrap.parentNode !== playerBox) {
             playerBox.appendChild(screenWrap);
           }
-          exitNativeVideoPipIfActive();
         }
         syncButtons();
         wakeControls();
@@ -1284,12 +1274,6 @@
         if (!isPcBrowser) return;
         setPcPip(!isPcPip);
       }
-
-      video.addEventListener("leavepictureinpicture", function () {
-        if (isPcBrowser && isPcPip) {
-          setPcPip(false);
-        }
-      });
 
       function togglePlay() {
         wakeControls();
