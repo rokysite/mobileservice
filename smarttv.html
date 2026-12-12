@@ -391,6 +391,7 @@
             <button type="button" class="ctrl-btn" id="muteBtn">Mute</button>
             <button type="button" class="ctrl-btn" id="pipBtn">PiP</button>
             <button type="button" class="ctrl-btn" id="fsBtn">Fullscreen</button>
+            <button type="button" class="ctrl-btn" id="exitBtn">Exit</button>
           </div>
         </div>
       </section>
@@ -479,6 +480,7 @@
       var muteBtn = document.getElementById("muteBtn");
       var pipBtn = document.getElementById("pipBtn");
       var fsBtn = document.getElementById("fsBtn");
+      var exitBtn = document.getElementById("exitBtn");
 
       var channels = [];
       var activeCategory = "All";
@@ -937,14 +939,32 @@
         }
       }
 
-      // ==================== STREAM PLAYBACK & CONTROLS ====================
+      // ==================== STREAM PLAYBACK & YOUTUBE PLAYLIST ====================
       function getYouTubeEmbed(rawUrl) {
         var u = String(rawUrl || "").trim();
         var vid = "";
+        var listId = "";
+
         var m1 = u.match(/(?:youtube\.com\/watch\?v=|youtu\.be\/|youtube\.com\/live\/|youtube\.com\/embed\/)([A-Za-z0-9_-]{6,})/);
         if (m1 && m1[1]) vid = m1[1];
-        if (!vid) return "";
-        return "https://www.youtube-nocookie.com/embed/" + vid + "?autoplay=1&playsinline=1&rel=0";
+
+        var mList = u.match(/[?&]list=([A-Za-z0-9_-]{6,})/);
+        if (mList && mList[1]) listId = mList[1];
+
+        if (!vid && !listId && u.indexOf("youtube.com/playlist") !== -1) {
+          var mPl = u.match(/list=([A-Za-z0-9_-]{6,})/);
+          if (mPl && mPl[1]) listId = mPl[1];
+        }
+
+        if (!vid && !listId) return "";
+
+        if (listId && !vid) {
+          return "https://www.youtube-nocookie.com/embed/videoseries?list=" + encodeURIComponent(listId) + "&autoplay=1&playsinline=1&rel=0";
+        }
+        if (listId && vid) {
+          return "https://www.youtube-nocookie.com/embed/" + encodeURIComponent(vid) + "?list=" + encodeURIComponent(listId) + "&autoplay=1&playsinline=1&rel=0";
+        }
+        return "https://www.youtube-nocookie.com/embed/" + encodeURIComponent(vid) + "?autoplay=1&playsinline=1&rel=0";
       }
 
       function destroyHls() {
@@ -1090,7 +1110,7 @@
         }
       }
 
-      // ==================== NATIVE PIP, FULLSCREEN & MOBILE LANDSCAPE ====================
+      // ==================== NATIVE PIP, FULLSCREEN & EXIT ====================
       function isNativePipActive() {
         return Boolean(document.pictureInPictureElement && document.pictureInPictureElement === video);
       }
@@ -1255,6 +1275,23 @@
         setFullscreen(!isFs);
       }
 
+      function triggerExitApp() {
+        if (isFs) {
+          setFullscreen(false);
+        }
+        try {
+          if (window.AndroidTvInterface && typeof window.AndroidTvInterface.exitApp === "function") {
+            window.AndroidTvInterface.exitApp();
+            return;
+          }
+          if (window.AndroidInterface && typeof window.AndroidInterface.exitApp === "function") {
+            window.AndroidInterface.exitApp();
+            return;
+          }
+        } catch (_e) {}
+        try { window.close(); } catch (_e2) {}
+      }
+
       // ==================== REMOTE / KEYBOARD FOCUS & NAVIGATION ====================
       function getFocusables() {
         var list = [];
@@ -1328,6 +1365,7 @@
       muteBtn.onclick = toggleMute;
       pipBtn.onclick = togglePcPip;
       fsBtn.onclick = toggleFullscreen;
+      exitBtn.onclick = triggerExitApp;
 
       topNav.onclick = function (e) {
         wakeControls();
@@ -1346,6 +1384,11 @@
         var code = e.keyCode || e.which || 0;
         var key = e.key || "";
 
+        if (key === "Tab" || code === 9) {
+          e.preventDefault();
+          setFocusIndex(focusIndex + 1);
+          return;
+        }
         if (key === "ArrowUp" || code === 38) {
           e.preventDefault();
           if (isFs) stepChannel(1);
@@ -1428,6 +1471,7 @@
         togglePlay: togglePlay,
         toggleFullscreen: toggleFullscreen,
         togglePcPip: togglePcPip,
+        exitApp: triggerExitApp,
         isFullscreen: function () { return isFs; },
         exitFullscreen: function () { if (isFs) { setFullscreen(false); return true; } return false; },
         wakeControls: wakeControls
