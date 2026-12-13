@@ -1,24 +1,22 @@
 <!DOCTYPE html>
 <html lang="bn">
 <head>
-  <!-- ==================== HEAD & EXTERNAL LIBS ==================== -->
   <meta charset="UTF-8">
   <meta name="viewport" content="width=device-width, initial-scale=1.0">
   <title>RokyTV Smart</title>
   <script src="https://cdn.jsdelivr.net/npm/hls.js@1.5.17/dist/hls.min.js"></script>
   <style>
-    /* ==================== GLOBAL RESET & BASE ==================== */
     * { box-sizing: border-box; margin: 0; padding: 0; }
     html, body {
       width: 100%;
       height: 100%;
-      background: #12151a;
-      color: #f8fafc;
+      background: #14181f;
+      color: #f1f5f9;
       font-family: Arial, sans-serif;
       overflow: hidden;
     }
     .tv-focus {
-      outline: 3px solid #38bdf8 !important;
+      outline: 2px solid #38bdf8 !important;
       outline-offset: 2px !important;
       background: #1e293b !important;
     }
@@ -29,21 +27,19 @@
       width: 100%;
       overflow: hidden;
     }
-
-    /* ==================== TOPBAR & LEFT CATEGORY BUTTONS ==================== */
     .topbar {
       flex: 0 0 auto;
       display: flex;
       align-items: center;
       justify-content: flex-start;
-      gap: 14px;
-      padding: 6px 12px;
-      background: #1a1f26;
-      border-bottom: 1px solid #2d3542;
+      gap: 12px;
+      padding: 6px 10px;
+      background: #1c222b;
+      border-bottom: 1px solid #2b3442;
       overflow-x: auto;
     }
     .brand {
-      font-size: 17px;
+      font-size: 16px;
       font-weight: 700;
       color: #ffffff;
       white-space: nowrap;
@@ -52,7 +48,7 @@
     .brand span {
       background: #e11d48;
       color: #ffffff;
-      font-size: 12px;
+      font-size: 11px;
       padding: 2px 6px;
       border-radius: 4px;
       margin-right: 6px;
@@ -66,9 +62,9 @@
       overflow-x: auto;
     }
     .btn {
-      background: #2b3342;
-      color: #f8fafc;
-      border: 1px solid #475569;
+      background: #27303f;
+      color: #f1f5f9;
+      border: 1px solid #3c485c;
       padding: 5px 10px;
       border-radius: 5px;
       font-size: 13px;
@@ -86,23 +82,21 @@
     body.input-mouse .ch-card:hover {
       border-color: #38bdf8;
     }
-
-    /* ==================== MAIN LAYOUT & FIXED PLAYER BOX ==================== */
     .layout {
       flex: 1 1 auto;
       min-height: 0;
       display: grid;
       grid-template-columns: 1.25fr 1fr;
-      gap: 10px;
-      padding: 10px;
+      gap: 8px;
+      padding: 8px;
       width: 100%;
       overflow: hidden;
       align-items: start;
     }
     .player-box {
       width: 100%;
-      background: #181c22;
-      border: 1px solid #2b323f;
+      background: #1a2029;
+      border: 1px solid #2a3341;
       border-radius: 6px;
       overflow: hidden;
       flex-shrink: 0;
@@ -112,10 +106,10 @@
       align-items: center;
       justify-content: space-between;
       gap: 8px;
-      padding: 7px 10px;
-      background: #202630;
-      border-bottom: 1px solid #2e3746;
-      font-size: 14px;
+      padding: 6px 10px;
+      background: #222934;
+      border-bottom: 1px solid #2e3847;
+      font-size: 13px;
       font-weight: 700;
       white-space: nowrap;
       overflow: hidden;
@@ -128,7 +122,7 @@
       position: relative;
       width: 100%;
       aspect-ratio: 16 / 9;
-      max-height: calc(100vh - 130px);
+      max-height: calc(100vh - 124px);
       background: #000000;
       overflow: hidden;
       touch-action: manipulation;
@@ -147,18 +141,16 @@
       cursor: pointer;
     }
     iframe { display: none; }
-
-    /* ==================== OSD, TOP-RIGHT CH BAR, TICKER & CONTROLS ==================== */
     .osd {
       position: absolute;
       top: 10px;
       left: 10px;
-      background: rgba(15, 23, 42, 0.92);
-      border: 2px solid #e11d48;
+      background: rgba(20, 26, 36, 0.9);
+      border: 1px solid #e11d48;
       color: #ffffff;
-      padding: 5px 10px;
+      padding: 4px 9px;
       border-radius: 5px;
-      font-size: 14px;
+      font-size: 13px;
       font-weight: 700;
       display: none;
       z-index: 25;
@@ -171,40 +163,31 @@
       align-items: center;
       gap: 5px;
       z-index: 25;
-      opacity: 1;
-      transition: opacity 0.15s ease;
     }
     .top-ch-bar.hidden-bar {
-      opacity: 0;
-      pointer-events: none;
+      display: none;
     }
     .ticker-overlay {
       display: none;
       position: absolute;
       left: 0;
       right: 0;
-      bottom: 44px;
+      bottom: 42px;
       overflow: hidden;
       white-space: nowrap;
       pointer-events: none;
       z-index: 18;
-      padding: 2px 0;
+      padding: 2px 8px;
+      background: rgba(15, 20, 28, 0.72);
     }
     .ticker-overlay.active {
       display: block;
     }
     .ticker-track {
       display: inline-block;
-      padding-left: 100%;
       color: #ffffff;
-      font-size: 15px;
+      font-size: 14px;
       font-weight: 700;
-      text-shadow: 0 1px 3px rgba(0, 0, 0, 0.95), 0 0 8px rgba(0, 0, 0, 0.85);
-      animation: tickerScroll 18s linear 1;
-    }
-    @keyframes tickerScroll {
-      0% { transform: translate3d(0, 0, 0); }
-      100% { transform: translate3d(-100%, 0, 0); }
     }
     .ctrl-bar {
       position: absolute;
@@ -217,27 +200,24 @@
       gap: 5px;
       flex-wrap: wrap;
       z-index: 25;
-      opacity: 1;
-      transition: opacity 0.15s ease;
     }
     .ctrl-bar.hidden-bar {
-      opacity: 0;
-      pointer-events: none;
+      display: none;
     }
     .ctrl-btn {
-      background: rgba(39, 48, 63, 0.92);
+      background: rgba(39, 48, 63, 0.9);
       color: #ffffff;
-      border: 1px solid rgba(148, 163, 184, 0.5);
+      border: 1px solid rgba(148, 163, 184, 0.45);
       padding: 5px 9px;
-      border-radius: 6px;
+      border-radius: 5px;
       font-size: 12px;
       font-weight: 700;
       cursor: pointer;
       touch-action: manipulation;
     }
     .ctrl-btn.active {
-      background: rgba(225, 29, 72, 0.94);
-      border-color: #f43f5e;
+      background: #e11d48;
+      border-color: #e11d48;
     }
     #pipBtn {
       display: inline-block;
@@ -245,13 +225,11 @@
     body.input-tv #pipBtn {
       display: none;
     }
-
-    /* ==================== CHANNELS LIST & GRID ==================== */
     .channels-box {
       height: 100%;
-      max-height: calc(100vh - 68px);
-      background: #181c22;
-      border: 1px solid #2b323f;
+      max-height: calc(100vh - 64px);
+      background: #1a2029;
+      border: 1px solid #2a3341;
       border-radius: 6px;
       padding: 8px;
       display: flex;
@@ -260,43 +238,43 @@
     }
     .cat-row {
       flex: 0 0 auto;
-      max-height: 96px;
+      max-height: 92px;
       overflow-y: auto;
       display: flex;
       flex-wrap: wrap;
       gap: 6px;
-      padding-bottom: 8px;
-      margin-bottom: 8px;
-      border-bottom: 1px solid #2b323f;
+      padding-bottom: 7px;
+      margin-bottom: 7px;
+      border-bottom: 1px solid #2a3341;
     }
     .grid {
       flex: 1 1 auto;
       min-height: 0;
       display: grid;
-      grid-template-columns: repeat(auto-fill, minmax(130px, 1fr));
-      gap: 8px;
+      grid-template-columns: repeat(auto-fill, minmax(136px, 1fr));
+      gap: 7px;
       overflow-y: auto;
       padding: 2px;
       align-content: start;
     }
     .ch-card {
-      background: #232934;
-      color: #ffffff;
-      border: 2px solid #374151;
+      background: #232a36;
+      color: #f8fafc;
+      border: 1px solid #364152;
       border-radius: 6px;
       padding: 7px 8px;
       min-height: 64px;
       display: flex;
       flex-direction: column;
       justify-content: space-between;
-      gap: 4px;
+      gap: 5px;
       cursor: pointer;
       text-align: left;
       touch-action: manipulation;
     }
     .ch-card.playing {
       border-color: #e11d48;
-      background: #3b1420;
+      background: #381520;
     }
     .ch-top {
       display: flex;
@@ -305,11 +283,11 @@
       gap: 6px;
     }
     .ch-logo {
-      width: 22px;
-      height: 22px;
+      width: 34px;
+      height: 24px;
       object-fit: contain;
       border-radius: 4px;
-      background: rgba(15, 23, 42, 0.65);
+      background: rgba(15, 23, 42, 0.55);
       display: none;
     }
     body.input-tv .ch-logo {
@@ -326,8 +304,6 @@
       line-height: 1.25;
       word-break: break-word;
     }
-
-    /* ==================== FULLSCREEN & RESPONSIVE RULES ==================== */
     body.tv-fs .topbar,
     body.tv-fs .now-bar,
     body.tv-fs .channels-box {
@@ -363,7 +339,6 @@
       max-height: 100vh;
       object-fit: contain;
     }
-
     @media (max-width: 820px) {
       .layout {
         grid-template-columns: 1fr;
@@ -379,7 +354,6 @@
   </style>
 </head>
 <body>
-  <!-- ==================== DOM STRUCTURE ==================== -->
   <div class="app-shell" id="appShell">
     <header class="topbar">
       <div class="brand"><span>TV</span>RokyTV Smart</div>
@@ -405,7 +379,7 @@
             <button type="button" class="ctrl-btn" id="prevBtn">CH -</button>
             <button type="button" class="ctrl-btn" id="nextBtn">CH +</button>
           </div>
-          <video id="video" autoplay playsinline preload="auto"></video>
+          <video id="video" autoplay playsinline preload="metadata"></video>
           <iframe id="embedFrame" allow="autoplay; fullscreen; encrypted-media" allowfullscreen></iframe>
 
           <div class="ticker-overlay" id="tickerOverlay">
@@ -414,7 +388,6 @@
 
           <div class="ctrl-bar" id="ctrlBar">
             <button type="button" class="ctrl-btn" id="playBtn">Play</button>
-            <button type="button" class="ctrl-btn" id="muteBtn">Mute</button>
             <button type="button" class="ctrl-btn" id="pipBtn">PiP</button>
             <button type="button" class="ctrl-btn" id="fsBtn">Fullscreen</button>
           </div>
@@ -430,10 +403,8 @@
 
   <script>
     (function () {
-      // ==================== CONFIG & CONSTANTS ====================
       var GAS_WEB_APP_URL = "https://script.google.com/macros/s/AKfycbyKjWZd9Vdeky_48EZIVlEAiV93qjZNYrv3xhHXotlOqozcB6FOCTnTBw8hJae650C85g/exec";
       var CACHE_KEY = "rokysmart_tv_channels_v17";
-      var MUTE_KEY = "rokysmart_user_muted_v1";
       var LAST_CH_KEY = "rokysmart_last_ch";
       var NUMBER_DELAY_MS = 800;
       var CONTROLS_HIDE_MS = 4000;
@@ -446,12 +417,20 @@
       var CHANNEL_TICKER_RULES = [];
 
       var FALLBACK_CHANNELS = [
-        { name: "Channel 01 (HLS)", category: "Bangla", logo: "", url: "https://test-streams.mux.dev/x36xhzz/x36xhzz.m3u8" },
-        { name: "Channel 02 (MP4)", category: "Entertainment", logo: "", url: "https://commondatastorage.googleapis.com/gtv-videos-bucket/sample/ForBiggerBlazes.mp4" },
-        { name: "Channel 03 (News)", category: "News", logo: "", url: "https://test-streams.mux.dev/pts_shift/master.m3u8" }
+        { name: "Channel 01", category: "Bangla", logo: "", url: "https://test-streams.mux.dev/x36xhzz/x36xhzz.m3u8" },
+        { name: "Channel 02", category: "Entertainment", logo: "", url: "https://commondatastorage.googleapis.com/gtv-videos-bucket/sample/ForBiggerBlazes.mp4" },
+        { name: "Channel 03", category: "News", logo: "", url: "https://test-streams.mux.dev/pts_shift/master.m3u8" }
       ];
 
-      // ==================== PLATFORM & INPUT MODE DETECTION ====================
+      function cleanChannelName(rawName, fallbackIndex) {
+        var s = String(rawName || "").trim();
+        s = s.replace(/\s*\((?:2160p|1440p|1080p|720p|576p|480p|360p|240p|4K|UHD|FHD|HD|SD)\)\s*/gi, " ");
+        s = s.replace(/\s*\[(?:2160p|1440p|1080p|720p|576p|480p|360p|240p|4K|UHD|FHD|HD|SD)\]\s*/gi, " ");
+        s = s.replace(/\s+(?:2160p|1440p|1080p|720p|576p|480p|360p|240p|4K|UHD|FHD|HD)\b/gi, " ");
+        s = s.replace(/\s{2,}/g, " ").trim();
+        return s || ("Channel " + fallbackIndex);
+      }
+
       function detectIsPcBrowser() {
         var ua = String(navigator.userAgent || "");
         var isTv = /Android TV|Leanback|BRAVIA|AFT|MiTV|SmartTV|SMART_TV|Konika/i.test(ua);
@@ -486,7 +465,6 @@
         setInputMode("tv");
       }
 
-      // ==================== ELEMENT REFERENCES & STATE ====================
       var screenWrap = document.getElementById("screenWrap");
       var video = document.getElementById("video");
       var embedFrame = document.getElementById("embedFrame");
@@ -504,7 +482,6 @@
       var prevBtn = document.getElementById("prevBtn");
       var nextBtn = document.getElementById("nextBtn");
       var playBtn = document.getElementById("playBtn");
-      var muteBtn = document.getElementById("muteBtn");
       var pipBtn = document.getElementById("pipBtn");
       var fsBtn = document.getElementById("fsBtn");
 
@@ -514,12 +491,12 @@
       var focusIndex = 0;
       var hls = null;
       var stallTimer = null;
-      var audioGuardTimer = null;
-      var autoplayLoopTimer = null;
+      var openPlayTimer = null;
       var osdTimer = null;
       var digitTimer = null;
       var hideControlsTimer = null;
       var tickerRepeatTimer = null;
+      var tickerHideTimer = null;
       var activeTickerText = "";
       var digitBuf = "";
       var isEmbed = false;
@@ -529,77 +506,28 @@
       var manualPaused = false;
       var activeStreamUrl = "";
 
-      function readSavedMutePref() {
-        try { return localStorage.getItem(MUTE_KEY) === "1"; } catch (_e) { return false; }
-      }
-      function saveMutePref(muted) {
-        try { localStorage.setItem(MUTE_KEY, muted ? "1" : "0"); } catch (_e) {}
-      }
-
-      var userExplicitlyMuted = readSavedMutePref();
-      video.muted = userExplicitlyMuted;
-      video.volume = 1.0;
-
-      function tryPlayNow(allowMutedFallback) {
+      function startRunningPlayback() {
         if (isEmbed || manualPaused) return;
-        video.volume = 1.0;
-        video.muted = userExplicitlyMuted;
         var p = video.play();
         if (p && p.catch) {
           p.catch(function () {
-            if (allowMutedFallback && !userExplicitlyMuted && !manualPaused) {
-              video.muted = true;
-              var p2 = video.play();
-              if (p2 && p2.catch) p2.catch(function () {});
-            }
             syncButtons();
           });
         }
         syncButtons();
       }
 
-      function runStartupAutoplay() {
+      function ensureRunningOnOpen() {
         if (isEmbed || manualPaused) return;
-        clearInterval(autoplayLoopTimer);
-        var attempts = 0;
-        tryPlayNow(true);
-        autoplayLoopTimer = setInterval(function () {
-          attempts++;
-          if (isEmbed || manualPaused) {
-            clearInterval(autoplayLoopTimer);
-            autoplayLoopTimer = null;
-            syncButtons();
-            return;
-          }
-          if (!video.paused) {
-            if (!userExplicitlyMuted && video.muted) {
-              video.muted = false;
-              video.volume = 1.0;
-            }
-            syncButtons();
-            if (attempts >= 3) {
-              clearInterval(autoplayLoopTimer);
-              autoplayLoopTimer = null;
-            }
-            return;
-          }
-          tryPlayNow(true);
-          if (attempts >= 8) {
-            clearInterval(autoplayLoopTimer);
-            autoplayLoopTimer = null;
-          }
-        }, 350);
-      }
-
-      function unlockUnmutedOnInteraction() {
-        if (!userExplicitlyMuted && !isEmbed && !manualPaused) {
-          video.volume = 1.0;
-          video.muted = false;
+        clearTimeout(openPlayTimer);
+        startRunningPlayback();
+        openPlayTimer = setTimeout(function () {
+          if (isEmbed || manualPaused) return;
+          if (video.paused) startRunningPlayback();
           syncButtons();
-        }
+        }, 300);
       }
 
-      // ==================== CONTROLS VISIBILITY & OSD ====================
       function setBarHidden(barEl, hidden) {
         if (!barEl) return;
         barEl.className = barEl.className.replace(/\bhidden-bar\b/g, "").trim();
@@ -618,7 +546,6 @@
 
       document.addEventListener("touchstart", function () {
         if (!isPcBrowser) setInputMode("touch");
-        unlockUnmutedOnInteraction();
         wakeControls();
       }, { capture: true, passive: true });
 
@@ -631,7 +558,6 @@
         e.stopPropagation();
         if (isPcBrowser) setInputMode("mouse");
         else if ("ontouchstart" in window) setInputMode("touch");
-        unlockUnmutedOnInteraction();
         togglePlay();
       });
 
@@ -639,12 +565,10 @@
         if (e.target && (e.target.tagName === "BUTTON" || (e.target.closest && e.target.closest("button")))) return;
         if (isPcBrowser) {
           setInputMode("mouse");
-          unlockUnmutedOnInteraction();
           if (!isEmbed) togglePlay();
           else wakeControls();
         } else if ("ontouchstart" in window) {
           setInputMode("touch");
-          unlockUnmutedOnInteraction();
           if (!isEmbed) togglePlay();
           else wakeControls();
         } else {
@@ -659,10 +583,9 @@
         clearTimeout(osdTimer);
         osdTimer = setTimeout(function () {
           osd.style.display = "none";
-        }, ms || 1800);
+        }, ms || 1500);
       }
 
-      // ==================== TICKER OVERLAY LOGIC ====================
       function resolveTicker(chNumber) {
         if (Array.isArray(CHANNEL_TICKER_RULES)) {
           for (var i = 0; i < CHANNEL_TICKER_RULES.length; i++) {
@@ -684,25 +607,23 @@
       }
 
       function hideTicker() {
+        clearTimeout(tickerHideTimer);
+        tickerHideTimer = null;
         tickerOverlay.className = tickerOverlay.className.replace(/\bactive\b/g, "").trim();
-        tickerTrack.style.animation = "none";
       }
 
       function playTickerOnce() {
+        clearTimeout(tickerHideTimer);
         if (!activeTickerText) {
           hideTicker();
           return;
         }
         tickerTrack.textContent = activeTickerText;
-        tickerTrack.style.animation = "none";
-        void tickerTrack.offsetWidth;
         if (tickerOverlay.className.indexOf("active") === -1) {
           tickerOverlay.className = (tickerOverlay.className + " active").trim();
         }
-        tickerTrack.style.animation = "tickerScroll 18s linear 1";
+        tickerHideTimer = setTimeout(hideTicker, 12000);
       }
-
-      tickerTrack.addEventListener("animationend", hideTicker);
 
       function updateTickerForChannel(chNumber) {
         clearInterval(tickerRepeatTimer);
@@ -719,7 +640,6 @@
         }, TICKER_INTERVAL_MS);
       }
 
-      // ==================== SAVED CHANNEL & SERVER/CACHE LOADING ====================
       function saveLastChannel(num) {
         var chNum = parseInt(num, 10);
         if (!chNum || chNum < 1) {
@@ -747,7 +667,6 @@
 
       function persistSessionState() {
         saveLastChannel(currentIndex + 1);
-        saveMutePref(userExplicitlyMuted);
       }
 
       window.addEventListener("pagehide", persistSessionState);
@@ -755,6 +674,8 @@
       document.addEventListener("visibilitychange", function () {
         if (document.hidden) {
           persistSessionState();
+        } else if (!isEmbed && !manualPaused && video.paused) {
+          ensureRunningOnOpen();
         }
       });
 
@@ -788,7 +709,7 @@
             var logoMatch = line.match(/tvg-logo="([^"]*)"/i);
             var comma = line.lastIndexOf(",");
             pending = {
-              name: comma >= 0 ? line.slice(comma + 1).trim() : ("Channel " + (out.length + 1)),
+              name: cleanChannelName(comma >= 0 ? line.slice(comma + 1).trim() : "", out.length + 1),
               category: normalizeCat(grpMatch ? grpMatch[1] : "Bangla"),
               logo: logoMatch ? logoMatch[1].trim() : ""
             };
@@ -814,7 +735,7 @@
           var u = String(item.url || item.link || item.stream || item.m3u || "").trim();
           if (!u) continue;
           clean.push({
-            name: String(item.name || item.title || ("Channel " + (clean.length + 1))).trim(),
+            name: cleanChannelName(item.name || item.title || "", clean.length + 1),
             category: normalizeCat(item.category || item.group || "Bangla"),
             logo: String(item.logo || item.tvgLogo || item.icon || "").trim(),
             url: u
@@ -868,7 +789,7 @@
         try {
           var xhr = new XMLHttpRequest();
           xhr.open("GET", url, true);
-          xhr.timeout = 7000;
+          xhr.timeout = 5000;
           xhr.onload = function () {
             if (xhr.status >= 200 && xhr.status < 300 && xhr.responseText) cb(null, xhr.responseText);
             else cb(new Error("HTTP " + xhr.status), null);
@@ -946,13 +867,14 @@
               renderGrid();
               if (nextCh && nextCh.url && nextCh.url !== activeStreamUrl && !manualPaused) {
                 playChannel(targetIdx, true);
+              } else if (!isEmbed && !manualPaused && video.paused) {
+                ensureRunningOnOpen();
               }
             });
           }
         });
       }
 
-      // ==================== CATEGORY & CHANNEL GRID RENDERING ====================
       function getVisibleChannels() {
         var list = [];
         for (var i = 0; i < channels.length; i++) {
@@ -1017,13 +939,14 @@
 
             var numEl = document.createElement("div");
             numEl.className = "ch-num";
-            numEl.textContent = "CH " + String(item.globalIdx + 1).padStart(2, "0");
+            numEl.textContent = String(item.globalIdx + 1).padStart(2, "0");
             topEl.appendChild(numEl);
 
             if (showLogo && item.ch.logo) {
               var logoEl = document.createElement("img");
               logoEl.className = "ch-logo";
               logoEl.alt = item.ch.name;
+              logoEl.decoding = "async";
               logoEl.loading = "lazy";
               logoEl.src = item.ch.logo;
               logoEl.style.display = "block";
@@ -1062,7 +985,6 @@
         }
       }
 
-      // ==================== STREAM PLAYBACK, AUTOPLAY & YOUTUBE PLAYLIST ====================
       function getYouTubeEmbed(rawUrl) {
         var u = String(rawUrl || "").trim();
         var vid = "";
@@ -1094,10 +1016,8 @@
       function destroyHls() {
         clearTimeout(stallTimer);
         stallTimer = null;
-        clearInterval(audioGuardTimer);
-        audioGuardTimer = null;
-        clearInterval(autoplayLoopTimer);
-        autoplayLoopTimer = null;
+        clearTimeout(openPlayTimer);
+        openPlayTimer = null;
         if (hls) {
           try {
             hls.stopLoad();
@@ -1111,26 +1031,6 @@
           video.removeAttribute("src");
           video.load();
         } catch (_e2) {}
-      }
-
-      function startAudioStabilityGuard() {
-        clearInterval(audioGuardTimer);
-        audioGuardTimer = setInterval(function () {
-          if (isEmbed || manualPaused || video.paused) return;
-          if (!userExplicitlyMuted && video.muted) {
-            video.muted = false;
-            video.volume = 1.0;
-            syncButtons();
-          }
-          try {
-            if (hls && hls.liveSyncPosition && video.buffered && video.buffered.length > 0) {
-              var endPos = video.buffered.end(video.buffered.length - 1);
-              if (endPos - video.currentTime > 6) {
-                video.currentTime = Math.max(0, hls.liveSyncPosition - 0.5);
-              }
-            }
-          } catch (_e) {}
-        }, 12000);
       }
 
       function nudgeLiveEdgeIfStalled() {
@@ -1149,15 +1049,11 @@
       }
 
       video.addEventListener("loadedmetadata", function () {
-        if (!isEmbed && !manualPaused && video.paused) tryPlayNow(true);
-      });
-
-      video.addEventListener("loadeddata", function () {
-        if (!isEmbed && !manualPaused && video.paused) tryPlayNow(true);
+        if (!isEmbed && !manualPaused && video.paused) startRunningPlayback();
       });
 
       video.addEventListener("canplay", function () {
-        if (!isEmbed && !manualPaused && video.paused) tryPlayNow(true);
+        if (!isEmbed && !manualPaused && video.paused) startRunningPlayback();
       });
 
       video.addEventListener("waiting", function () {
@@ -1169,16 +1065,11 @@
       video.addEventListener("playing", function () {
         clearTimeout(stallTimer);
         stallTimer = null;
-        clearInterval(autoplayLoopTimer);
-        autoplayLoopTimer = null;
-        if (!userExplicitlyMuted && video.muted) {
-          video.muted = false;
-          video.volume = 1.0;
-        }
         syncButtons();
       });
 
       video.addEventListener("pause", function () {
+        clearTimeout(openPlayTimer);
         syncButtons();
       });
 
@@ -1214,27 +1105,24 @@
         embedFrame.removeAttribute("src");
         embedFrame.style.display = "none";
         video.style.display = "block";
-        video.volume = 1.0;
-        video.muted = userExplicitlyMuted;
-        startAudioStabilityGuard();
 
         if (ch.url.toLowerCase().indexOf(".m3u8") !== -1 && window.Hls && window.Hls.isSupported()) {
           hls = new window.Hls({
             enableWorker: false,
             lowLatencyMode: false,
-            backBufferLength: 3,
-            maxBufferLength: 6,
-            maxMaxBufferLength: 10,
-            liveSyncDurationCount: 3,
-            liveMaxLatencyDurationCount: 5,
-            manifestLoadingTimeOut: 7000,
-            fragLoadingTimeOut: 7000,
+            backBufferLength: 2,
+            maxBufferLength: 4,
+            maxMaxBufferLength: 8,
+            liveSyncDurationCount: 2,
+            liveMaxLatencyDurationCount: 4,
+            manifestLoadingTimeOut: 5000,
+            fragLoadingTimeOut: 5000,
             abrEwmaDefaultEstimate: 1200000
           });
           hls.loadSource(ch.url);
           hls.attachMedia(video);
           hls.on(window.Hls.Events.MANIFEST_PARSED, function () {
-            if (!manualPaused) runStartupAutoplay();
+            if (!manualPaused) ensureRunningOnOpen();
           });
           hls.on(window.Hls.Events.ERROR, function (_evt, data) {
             if (!data || !data.fatal || !hls) return;
@@ -1243,11 +1131,7 @@
             } else if (data.type === window.Hls.ErrorTypes.MEDIA_ERROR) {
               try {
                 hls.recoverMediaError();
-                if (!userExplicitlyMuted) {
-                  video.muted = false;
-                  video.volume = 1.0;
-                }
-                if (!manualPaused) runStartupAutoplay();
+                if (!manualPaused) ensureRunningOnOpen();
               } catch (_e2) {}
             } else {
               destroyHls();
@@ -1255,7 +1139,7 @@
           });
         } else {
           video.src = ch.url;
-          if (!manualPaused) runStartupAutoplay();
+          if (!manualPaused) ensureRunningOnOpen();
         }
         syncButtons();
       }
@@ -1266,10 +1150,8 @@
       }
 
       function syncButtons() {
-        var isMutedNow = userExplicitlyMuted || video.muted;
         var isPausedNow = manualPaused || video.paused;
         playBtn.textContent = isPausedNow ? "Play" : "Pause";
-        muteBtn.textContent = isMutedNow ? "Unmute" : "Mute";
         fsBtn.textContent = isFs ? "Exit FS" : "Fullscreen";
         pipBtn.textContent = isPcPip ? "Exit PiP" : "PiP";
         if (isFs) {
@@ -1284,7 +1166,6 @@
         }
       }
 
-      // ==================== NATIVE PIP & FULLSCREEN ====================
       function isNativePipActive() {
         return Boolean(document.pictureInPictureElement && document.pictureInPictureElement === video);
       }
@@ -1349,32 +1230,17 @@
         if (manualPaused || video.paused) {
           manualPaused = false;
           saveLastChannel(currentIndex + 1);
-          video.muted = userExplicitlyMuted;
-          video.volume = 1.0;
           if (hls) { try { hls.startLoad(); } catch (_e) {} }
-          tryPlayNow(false);
+          startRunningPlayback();
           showOsd("PLAY");
         } else {
           manualPaused = true;
-          clearInterval(autoplayLoopTimer);
-          autoplayLoopTimer = null;
+          clearTimeout(openPlayTimer);
           clearTimeout(stallTimer);
           saveLastChannel(currentIndex + 1);
           try { video.pause(); } catch (_e) {}
           showOsd("PAUSE");
         }
-        syncButtons();
-      }
-
-      function toggleMute() {
-        wakeControls();
-        if (isEmbed) { showOsd("Embed Volume"); return; }
-        userExplicitlyMuted = !userExplicitlyMuted;
-        saveMutePref(userExplicitlyMuted);
-        saveLastChannel(currentIndex + 1);
-        video.muted = userExplicitlyMuted;
-        video.volume = 1.0;
-        showOsd(userExplicitlyMuted ? "MUTED" : "UNMUTED");
         syncButtons();
       }
 
@@ -1461,7 +1327,6 @@
         setFullscreen(!isFs);
       }
 
-      // ==================== REMOTE / KEYBOARD FOCUS & 4-ARROW NAVIGATION ====================
       function isElementVisible(el) {
         if (!el) return false;
         var style = window.getComputedStyle ? window.getComputedStyle(el) : null;
@@ -1574,11 +1439,9 @@
         else setFocusIndex(focusIndex - 1);
       }
 
-      // ==================== EVENT BINDINGS ====================
       prevBtn.onclick = function () { stepChannel(-1); };
       nextBtn.onclick = function () { stepChannel(1); };
       playBtn.onclick = togglePlay;
-      muteBtn.onclick = toggleMute;
       pipBtn.onclick = togglePcPip;
       fsBtn.onclick = toggleFullscreen;
 
@@ -1595,7 +1458,6 @@
 
       document.addEventListener("keydown", function (e) {
         if (!isPcBrowser) setInputMode("tv");
-        unlockUnmutedOnInteraction();
         wakeControls();
         var code = e.keyCode || e.which || 0;
         var key = e.key || "";
@@ -1639,9 +1501,6 @@
         if (code === 34 || code === 167 || code === 428 || key === "ChannelDown" || key === "PageDown") {
           e.preventDefault(); stepChannel(-1); return;
         }
-        if (key === "m" || key === "M" || code === 181) {
-          e.preventDefault(); toggleMute(); return;
-        }
         if (key === "k" || key === "K" || code === 179) {
           e.preventDefault(); togglePlay(); return;
         }
@@ -1668,7 +1527,6 @@
         }
       }, true);
 
-      // ==================== PUBLIC BRIDGE API & INITIALIZATION ====================
       window.RCC_TV_APP = {
         playChannel: function (chNum) {
           var n = parseInt(chNum, 10);
@@ -1681,7 +1539,6 @@
         },
         nextChannel: function () { wakeControls(); stepChannel(1); },
         prevChannel: function () { wakeControls(); stepChannel(-1); },
-        toggleMute: toggleMute,
         togglePlay: togglePlay,
         toggleFullscreen: toggleFullscreen,
         togglePcPip: togglePcPip,
