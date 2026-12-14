@@ -327,7 +327,7 @@
       color: #38bdf8;
     }
     .ch-name {
-      font-size: 15px;
+      font-size: 17px;
       font-weight: 700;
       line-height: 1.25;
       word-break: break-word;
@@ -417,7 +417,7 @@
             <button type="button" class="ctrl-btn" id="prevBtn">CH -</button>
             <button type="button" class="ctrl-btn" id="nextBtn">CH +</button>
           </div>
-          <video id="video" autoplay playsinline preload="auto"></video>
+          <video id="video" autoplay playsinline preload="metadata"></video>
           <iframe id="embedFrame" allow="autoplay; fullscreen; encrypted-media" allowfullscreen></iframe>
 
           <div class="ticker-overlay" id="tickerOverlay">
@@ -782,7 +782,7 @@
         try {
           var xhr = new XMLHttpRequest();
           xhr.open("GET", url, true);
-          xhr.timeout = 8000;
+          xhr.timeout = 12000;
           xhr.onload = function () {
             if (xhr.status >= 200 && xhr.status < 300 && xhr.responseText) cb(null, xhr.responseText);
             else cb(new Error("HTTP " + xhr.status), null);
@@ -1005,11 +1005,11 @@
         try {
           if (hls && hls.liveSyncPosition && video.buffered && video.buffered.length > 0) {
             var endPos = video.buffered.end(video.buffered.length - 1);
-            if (endPos - video.currentTime > 8) {
-              video.currentTime = Math.max(0, hls.liveSyncPosition - 1);
+            if (endPos - video.currentTime > 6) {
+              video.currentTime = Math.max(0, hls.liveSyncPosition - 0.5);
             }
           }
-          if (video.readyState < 2 && hls) {
+          if (video.readyState < 3 && hls) {
             hls.startLoad();
           }
         } catch (_e) {}
@@ -1018,7 +1018,7 @@
       video.addEventListener("waiting", function () {
         setStatusLabel("BUFFERING");
         clearTimeout(stallTimer);
-        stallTimer = setTimeout(nudgeLiveEdgeIfStalled, 2500);
+        stallTimer = setTimeout(nudgeLiveEdgeIfStalled, 1400);
       });
 
       video.addEventListener("playing", function () {
@@ -1068,14 +1068,14 @@
         if (ch.url.toLowerCase().indexOf(".m3u8") !== -1 && window.Hls && window.Hls.isSupported()) {
           hls = new window.Hls({
             enableWorker: true,
-            lowLatencyMode: false,
-            backBufferLength: 6,
-            maxBufferLength: 10,
-            maxMaxBufferLength: 16,
-            liveSyncDurationCount: 3,
-            liveMaxLatencyDurationCount: 6,
-            manifestLoadingTimeOut: 8000,
-            fragLoadingTimeOut: 8000
+            lowLatencyMode: true,
+            backBufferLength: 3,
+            maxBufferLength: 4,
+            maxMaxBufferLength: 8,
+            liveSyncDurationCount: 2,
+            liveMaxLatencyDurationCount: 4,
+            manifestLoadingTimeOut: 12000,
+            fragLoadingTimeOut: 15000
           });
           hls.loadSource(ch.url);
           hls.attachMedia(video);
@@ -1401,6 +1401,11 @@
         var code = e.keyCode || e.which || 0;
         var key = e.key || "";
 
+        if (key === "Tab" || code === 9) {
+          e.preventDefault();
+          setFocusIndex(focusIndex + (e.shiftKey ? -1 : 1));
+          return;
+        }
         if (key === "ArrowUp" || code === 38) {
           e.preventDefault();
           if (isFs) stepChannel(1);
