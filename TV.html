@@ -104,6 +104,15 @@
       min-width: 0;
       overflow: hidden;
     }
+    .now-logo {
+      width: 28px;
+      height: 20px;
+      object-fit: contain;
+      border-radius: 3px;
+      background: rgba(15, 23, 42, 0.7);
+      display: none;
+      flex-shrink: 0;
+    }
     .player-brand-title {
       color: #ffffff;
       font-weight: 700;
@@ -322,9 +331,6 @@
       background: rgba(15, 23, 42, 0.65);
       display: none;
     }
-    body.input-tv .ch-logo {
-      display: none !important;
-    }
     .ch-num {
       font-size: 15px;
       font-weight: 700;
@@ -410,6 +416,7 @@
       <section class="player-box" id="playerBox">
         <div class="now-bar">
           <div class="player-title-group">
+            <img id="nowLogo" class="now-logo" alt="">
             <span class="player-brand-title">RCC TV</span>
             <span class="player-sep">|</span>
             <span id="nowPlaying">চ্যানেল লোড হচ্ছে...</span>
@@ -423,7 +430,7 @@
             <button type="button" class="ctrl-btn" id="nextBtn">CH +</button>
           </div>
           <video id="video" autoplay playsinline></video>
-          <iframe id="embedFrame" allow="autoplay; fullscreen; encrypted-media; picture-in-picture" allowfullscreen></iframe>
+          <iframe id="embedFrame" allow="autoplay; fullscreen; encrypted-media; picture-in-picture; web-share" allowfullscreen></iframe>
 
           <div class="ticker-overlay" id="tickerOverlay">
             <div class="ticker-track" id="tickerTrack"></div>
@@ -480,7 +487,7 @@
       }
 
       var ua = String(navigator.userAgent || "");
-      var isSmartTvDevice = /Android TV|Leanback|BRAVIA|AFT|MiTV|SmartTV|SMART_TV|Konika/i.test(ua);
+      var isSmartTvDevice = /Android TV|Leanback|BRAVIA|AFT|MiTV|SmartTV|SMART_TV|Konika|MimTv/i.test(ua);
       var isMobileDevice = /Android|iPhone|iPad|iPod|Mobile|wv\)|WebView/i.test(ua) || Boolean(window.AndroidTvInterface || window.AndroidInterface);
       var isPcBrowser = !isSmartTvDevice && !isMobileDevice;
 
@@ -514,6 +521,7 @@
       var video = document.getElementById("video");
       var embedFrame = document.getElementById("embedFrame");
       var osd = document.getElementById("osd");
+      var nowLogo = document.getElementById("nowLogo");
       var nowPlaying = document.getElementById("nowPlaying");
       var streamStatus = document.getElementById("streamStatus");
       var countInfo = document.getElementById("countInfo");
@@ -548,6 +556,24 @@
 
       function setStatusLabel(label) {
         if (streamStatus) streamStatus.textContent = label;
+      }
+
+      function setNowLogo(logoUrl) {
+        if (!nowLogo) return;
+        var src = String(logoUrl || "").trim();
+        if (!src) {
+          nowLogo.removeAttribute("src");
+          nowLogo.style.display = "none";
+          return;
+        }
+        nowLogo.onerror = function () {
+          nowLogo.style.display = "none";
+        };
+        nowLogo.onload = function () {
+          nowLogo.style.display = "block";
+        };
+        nowLogo.src = src;
+        nowLogo.style.display = "block";
       }
 
       function wakeControls() {
@@ -876,7 +902,7 @@
         catRow.appendChild(frag);
       }
 
-      function createCardElement(item, showLogo) {
+      function createCardElement(item) {
         var card = document.createElement("button");
         card.type = "button";
         card.className = "ch-card" + (item.globalIdx === currentIndex ? " playing" : "");
@@ -890,15 +916,16 @@
         numEl.textContent = String(item.globalIdx + 1).padStart(2, "0");
         topEl.appendChild(numEl);
 
-        if (showLogo && item.ch.logo) {
+        if (item.ch.logo) {
           var logoEl = document.createElement("img");
           logoEl.className = "ch-logo";
           logoEl.loading = "lazy";
           logoEl.decoding = "async";
           logoEl.alt = item.ch.name;
+          logoEl.onerror = function () { logoEl.style.display = "none"; };
+          logoEl.onload = function () { logoEl.style.display = "block"; };
           logoEl.src = item.ch.logo;
           logoEl.style.display = "block";
-          logoEl.onerror = function () { logoEl.style.display = "none"; };
           topEl.appendChild(logoEl);
         }
 
@@ -926,10 +953,9 @@
           grid.appendChild(msg);
           return;
         }
-        var showLogo = !isSmartTvDevice && !document.body.className.match(/\binput-tv\b/);
         var frag = document.createDocumentFragment();
         for (var i = 0; i < vis.length; i++) {
-          frag.appendChild(createCardElement(vis[i], showLogo));
+          frag.appendChild(createCardElement(vis[i]));
         }
         grid.appendChild(frag);
       }
@@ -946,25 +972,60 @@
         }
       }
 
-      function getYouTubeEmbed(rawUrl) {
+      function appendEmbedParams(baseUrl, pairs) {
+        var sep = baseUrl.indexOf("?") === -1 ? "?" : "&";
+        var extra = [];
+        for (var i = 0; i < pairs.length; i++) {
+          var k = pairs[i][0];
+          var v = pairs[i][1];
+          var re = new RegExp("[?&]" + k + "=", "i");
+          if (!re.test(baseUrl)) extra.push(k + "=" + v);
+        }
+        return extra.length ? (baseUrl + sep + extra.join("&")) : baseUrl;
+      }
+
+      function isDirectMediaUrl(u) {
+        return /\.(?:m3u8|mp4|webm|ogg|ogv|mpd|m4a|mp3)(?:[?#].*)?$/i.test(u) || /^blob:|^data:video\//i.test(u);
+      }
+
+      function getEmbedUrl(rawUrl) {
         var u = String(rawUrl || "").trim();
         if (!u) return "";
+
         if (/youtube\.com|youtu\.be/i.test(u)) {
+          if (/youtube\.com\/embed\//i.test(u)) {
+            return appendEmbedParams(u, [["autoplay", "1"], ["playsinline", "1"], ["rel", "0"]]);
+          }
           var vid = "";
           var listId = "";
-          var m1 = u.match(/(?:youtube\.com\/watch\?v=|youtu\.be\/|youtube\.com\/live\/|youtube\.com\/embed\/|youtube\.com\/shorts\/)([A-Za-z0-9_-]{6,})/);
+          var m1 = u.match(/(?:youtube\.com\/watch\?.*v=|youtu\.be\/|youtube\.com\/live\/|youtube\.com\/shorts\/|youtube\.com\/v\/)([A-Za-z0-9_-]{4,})/);
           if (m1 && m1[1]) vid = m1[1];
-          var mList = u.match(/[?&]list=([A-Za-z0-9_-]{6,})/);
+          var mList = u.match(/[?&]list=([A-Za-z0-9_-]{4,})/);
           if (mList && mList[1]) listId = mList[1];
-          if (!vid && !listId) return "";
-          if (listId && !vid) return "https://www.youtube.com/embed/videoseries?list=" + encodeURIComponent(listId) + "&autoplay=1&playsinline=1&rel=0";
-          if (listId && vid) return "https://www.youtube.com/embed/" + encodeURIComponent(vid) + "?list=" + encodeURIComponent(listId) + "&autoplay=1&playsinline=1&rel=0";
-          return "https://www.youtube.com/embed/" + encodeURIComponent(vid) + "?autoplay=1&playsinline=1&rel=0";
+
+          if (listId && !vid) {
+            return "https://www.youtube.com/embed/videoseries?list=" + encodeURIComponent(listId) + "&autoplay=1&playsinline=1&rel=0";
+          }
+          if (vid && listId) {
+            return "https://www.youtube.com/embed/" + encodeURIComponent(vid) + "?list=" + encodeURIComponent(listId) + "&autoplay=1&playsinline=1&rel=0";
+          }
+          if (vid) {
+            return "https://www.youtube.com/embed/" + encodeURIComponent(vid) + "?autoplay=1&playsinline=1&rel=0";
+          }
+          return appendEmbedParams(u, [["autoplay", "1"], ["playsinline", "1"], ["rel", "0"]]);
         }
+
         if (/facebook\.com|fb\.watch/i.test(u)) {
-          if (/facebook\.com\/plugins\/video\.php/i.test(u)) return u;
+          if (/facebook\.com\/plugins\/video\.php/i.test(u)) {
+            return appendEmbedParams(u, [["autoplay", "true"], ["show_text", "false"]]);
+          }
           return "https://www.facebook.com/plugins/video.php?href=" + encodeURIComponent(u) + "&show_text=false&autoplay=true";
         }
+
+        if (!isDirectMediaUrl(u)) {
+          return u;
+        }
+
         return "";
       }
 
@@ -986,6 +1047,17 @@
       video.addEventListener("waiting", function () { setStatusLabel("BUFFERING"); });
       video.addEventListener("playing", function () { setStatusLabel("LIVE"); syncButtons(); });
       video.addEventListener("pause", function () { if (!video.ended) setStatusLabel("PAUSED"); syncButtons(); });
+      video.addEventListener("error", function () {
+        if (isEmbed) return;
+        var curUrl = video.currentSrc || video.src || "";
+        if (curUrl && !isDirectMediaUrl(curUrl)) {
+          isEmbed = true;
+          video.style.display = "none";
+          embedFrame.style.display = "block";
+          embedFrame.src = curUrl;
+          setStatusLabel("FRAME");
+        }
+      });
 
       function playChannel(globalIdx, _isAuto) {
         if (!channels.length) return;
@@ -996,6 +1068,7 @@
         var cleanTitle = cleanChannelName(ch.name, chNum);
 
         setStatusLabel("LOADING");
+        setNowLogo(ch.logo);
         nowPlaying.textContent = String(chNum).padStart(2, "0") + " - " + cleanTitle;
         showOsd(String(chNum).padStart(2, "0") + " - " + cleanTitle);
         updateTickerForChannel(chNum);
@@ -1004,11 +1077,13 @@
         wakeControls();
 
         destroyHls();
-        var embedUrl = getYouTubeEmbed(ch.url);
+        var embedUrl = getEmbedUrl(ch.url);
         if (embedUrl) {
           isEmbed = true;
           video.style.display = "none";
           embedFrame.style.display = "block";
+          embedFrame.removeAttribute("src");
+          void embedFrame.offsetWidth;
           embedFrame.src = embedUrl;
           setStatusLabel("EMBED");
           syncButtons();
