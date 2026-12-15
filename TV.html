@@ -331,7 +331,7 @@
       color: #38bdf8;
     }
     .ch-name {
-      font-size: 17px;
+      font-size: 15px;
       font-weight: 700;
       line-height: 1.25;
       word-break: break-word;
@@ -422,7 +422,7 @@
             <button type="button" class="ctrl-btn" id="prevBtn">CH -</button>
             <button type="button" class="ctrl-btn" id="nextBtn">CH +</button>
           </div>
-          <video id="video" autoplay playsinline preload="metadata"></video>
+          <video id="video" autoplay playsinline></video>
           <iframe id="embedFrame" allow="autoplay; fullscreen; encrypted-media; picture-in-picture" allowfullscreen></iframe>
 
           <div class="ticker-overlay" id="tickerOverlay">
@@ -479,15 +479,10 @@
         return s || ("Channel " + (fallbackIndex || 1));
       }
 
-      function detectIsPcBrowser() {
-        var ua = String(navigator.userAgent || "");
-        var isTv = /Android TV|Leanback|BRAVIA|AFT|MiTV|SmartTV|SMART_TV|Konika/i.test(ua);
-        var isMobile = /Android|iPhone|iPad|iPod|Mobile|wv\)|WebView/i.test(ua) || Boolean(window.AndroidTvInterface || window.AndroidInterface);
-        return !isTv && !isMobile;
-      }
-
-      var isPcBrowser = detectIsPcBrowser();
-      var isSmartTvDevice = /Android TV|Leanback|BRAVIA|AFT|MiTV|SmartTV|SMART_TV|Konika/i.test(String(navigator.userAgent || ""));
+      var ua = String(navigator.userAgent || "");
+      var isSmartTvDevice = /Android TV|Leanback|BRAVIA|AFT|MiTV|SmartTV|SMART_TV|Konika/i.test(ua);
+      var isMobileDevice = /Android|iPhone|iPad|iPod|Mobile|wv\)|WebView/i.test(ua) || Boolean(window.AndroidTvInterface || window.AndroidInterface);
+      var isPcBrowser = !isSmartTvDevice && !isMobileDevice;
 
       function setBodyClass(cls, enable) {
         var cur = document.body.className || "";
@@ -540,12 +535,10 @@
       var currentIndex = 0;
       var focusedEl = null;
       var hls = null;
-      var stallTimer = null;
       var osdTimer = null;
       var digitTimer = null;
       var hideControlsTimer = null;
       var tickerRepeatTimer = null;
-      var renderBatchTimer = null;
       var activeTickerText = "";
       var digitBuf = "";
       var isEmbed = false;
@@ -558,17 +551,12 @@
       }
 
       function wakeControls() {
-        setBodyClass("hidden-bar", false);
         ctrlBar.className = ctrlBar.className.replace(/\bhidden-bar\b/g, "").trim();
         topChBar.className = topChBar.className.replace(/\bhidden-bar\b/g, "").trim();
         clearTimeout(hideControlsTimer);
         hideControlsTimer = setTimeout(function () {
-          if (ctrlBar.className.indexOf("hidden-bar") === -1) {
-            ctrlBar.className = (ctrlBar.className + " hidden-bar").trim();
-          }
-          if (topChBar.className.indexOf("hidden-bar") === -1) {
-            topChBar.className = (topChBar.className + " hidden-bar").trim();
-          }
+          if (ctrlBar.className.indexOf("hidden-bar") === -1) ctrlBar.className = (ctrlBar.className + " hidden-bar").trim();
+          if (topChBar.className.indexOf("hidden-bar") === -1) topChBar.className = (topChBar.className + " hidden-bar").trim();
         }, CONTROLS_HIDE_MS);
       }
 
@@ -609,26 +597,17 @@
         osd.textContent = text;
         osd.style.display = "block";
         clearTimeout(osdTimer);
-        osdTimer = setTimeout(function () {
-          osd.style.display = "none";
-        }, ms || 2000);
+        osdTimer = setTimeout(function () { osd.style.display = "none"; }, ms || 2000);
       }
 
       function resolveTicker(chNumber) {
         if (Array.isArray(CHANNEL_TICKER_RULES)) {
           for (var i = 0; i < CHANNEL_TICKER_RULES.length; i++) {
             var r = CHANNEL_TICKER_RULES[i];
-            if (r && Number(r.channel) === Number(chNumber) && String(r.text || "").trim()) {
-              return String(r.text).trim();
-            }
+            if (r && Number(r.channel) === Number(chNumber) && String(r.text || "").trim()) return String(r.text).trim();
           }
         }
-        if (
-          SINGLE_CHANNEL_TICKER &&
-          Number(SINGLE_CHANNEL_TICKER.channel) > 0 &&
-          Number(SINGLE_CHANNEL_TICKER.channel) === Number(chNumber) &&
-          String(SINGLE_CHANNEL_TICKER.text || "").trim()
-        ) {
+        if (SINGLE_CHANNEL_TICKER && Number(SINGLE_CHANNEL_TICKER.channel) === Number(chNumber) && String(SINGLE_CHANNEL_TICKER.text || "").trim()) {
           return String(SINGLE_CHANNEL_TICKER.text).trim();
         }
         return String(DEFAULT_TICKER_TEXT || "").trim();
@@ -640,16 +619,11 @@
       }
 
       function playTickerOnce() {
-        if (!activeTickerText) {
-          hideTicker();
-          return;
-        }
+        if (!activeTickerText) return hideTicker();
         tickerTrack.textContent = activeTickerText;
         tickerTrack.style.animation = "none";
         void tickerTrack.offsetWidth;
-        if (tickerOverlay.className.indexOf("active") === -1) {
-          tickerOverlay.className = (tickerOverlay.className + " active").trim();
-        }
+        if (tickerOverlay.className.indexOf("active") === -1) tickerOverlay.className = (tickerOverlay.className + " active").trim();
         tickerTrack.style.animation = "tickerScroll 28s linear 1";
       }
 
@@ -726,12 +700,7 @@
               logo: logoMatch ? logoMatch[1].trim() : ""
             };
           } else if (line.charAt(0) !== "#" && pending) {
-            out.push({
-              name: pending.name,
-              category: pending.category,
-              logo: pending.logo,
-              url: line
-            });
+            out.push({ name: pending.name, category: pending.category, logo: pending.logo, url: line });
             pending = null;
           }
         }
@@ -761,15 +730,11 @@
         var expanded = [];
         var idx = 0;
         function nextItem() {
-          if (idx >= list.length) {
-            cb(expanded);
-            return;
-          }
+          if (idx >= list.length) return cb(expanded);
           var entry = list[idx++];
           if (!isM3uUrl(entry.url)) {
             expanded.push(entry);
-            nextItem();
-            return;
+            return nextItem();
           }
           requestText(entry.url, function (err, txt) {
             if (!err && txt) {
@@ -785,11 +750,8 @@
       function readCache() {
         try {
           var raw = localStorage.getItem(CACHE_KEY);
-          if (!raw) return [];
-          return sanitizeList(JSON.parse(raw));
-        } catch (_e) {
-          return [];
-        }
+          return raw ? sanitizeList(JSON.parse(raw)) : [];
+        } catch (_e) { return []; }
       }
 
       function writeCache(list) {
@@ -811,14 +773,7 @@
           xhr.ontimeout = function () { cb(new Error("Timeout"), null); };
           xhr.send();
         } catch (_e) {
-          if (typeof fetch === "function") {
-            fetch(url)
-              .then(function (r) { return r.text(); })
-              .then(function (t) { cb(null, t); })
-              .catch(function (e) { cb(e, null); });
-          } else {
-            cb(new Error("No HTTP client"), null);
-          }
+          cb(new Error("Request failed"), null);
         }
       }
 
@@ -834,35 +789,28 @@
 
       function applyChannels(list, shouldStartPlayback) {
         var cleaned = sanitizeList(list);
-        if (!cleaned.length) cleaned = FALLBACK_CHANNELS.slice();
-        channels = cleaned;
+        channels = cleaned.length ? cleaned : FALLBACK_CHANNELS.slice();
         writeCache(channels);
         renderCategories();
         renderGrid();
         focusFirstElement();
         if (shouldStartPlayback && channels.length > 0) {
           var savedNum = readSavedLastChannel();
-          var startIdx = Math.max(0, Math.min(channels.length - 1, savedNum - 1));
-          playChannel(startIdx, true);
+          playChannel(Math.max(0, Math.min(channels.length - 1, savedNum - 1)), true);
         }
       }
 
       function loadFromServer(shouldStartPlayback) {
         var cached = readCache();
-        if (cached.length > 0) {
-          applyChannels(cached, shouldStartPlayback);
-        } else {
-          applyChannels(FALLBACK_CHANNELS, shouldStartPlayback);
-        }
-
+        applyChannels(cached.length ? cached : FALLBACK_CHANNELS, shouldStartPlayback);
         if (!GAS_WEB_APP_URL) return;
+
         var reqUrl = GAS_WEB_APP_URL + (GAS_WEB_APP_URL.indexOf("?") === -1 ? "?" : "&") + "action=getChannels&_t=" + Date.now();
         requestText(reqUrl, function (err, text) {
           if (err || !text) return;
           var parsedList = [];
           try {
-            var json = JSON.parse(text);
-            parsedList = sanitizeList(extractChannelArray(json));
+            parsedList = sanitizeList(extractChannelArray(JSON.parse(text)));
           } catch (_p) {
             if (text.indexOf("#EXTM3U") !== -1 || text.indexOf("#EXTINF:") !== -1) {
               parsedList = sanitizeList(parseM3u(text));
@@ -879,7 +827,7 @@
               if (prevIdx >= 0 && prevIdx < channels.length) {
                 currentIndex = prevIdx;
                 highlightPlaying();
-              } else if (channels.length > 0) {
+              } else {
                 playChannel(0, true);
               }
             });
@@ -950,9 +898,7 @@
           logoEl.alt = item.ch.name;
           logoEl.src = item.ch.logo;
           logoEl.style.display = "block";
-          logoEl.onerror = function () {
-            logoEl.style.display = "none";
-          };
+          logoEl.onerror = function () { logoEl.style.display = "none"; };
           topEl.appendChild(logoEl);
         }
 
@@ -962,7 +908,6 @@
 
         card.appendChild(topEl);
         card.appendChild(nameEl);
-
         card.onclick = function () {
           wakeControls();
           playChannel(item.globalIdx, false);
@@ -971,8 +916,6 @@
       }
 
       function renderGrid() {
-        clearTimeout(renderBatchTimer);
-        renderBatchTimer = null;
         var vis = getVisibleChannels();
         countInfo.textContent = activeCategory + ": " + vis.length + "/" + channels.length;
         grid.innerHTML = "";
@@ -984,30 +927,11 @@
           return;
         }
         var showLogo = !isSmartTvDevice && !document.body.className.match(/\binput-tv\b/);
-        var firstBatch = Math.min(vis.length, 60);
         var frag = document.createDocumentFragment();
-        for (var i = 0; i < firstBatch; i++) {
+        for (var i = 0; i < vis.length; i++) {
           frag.appendChild(createCardElement(vis[i], showLogo));
         }
         grid.appendChild(frag);
-
-        var offset = firstBatch;
-        function appendNextChunk() {
-          if (offset >= vis.length) return;
-          var end = Math.min(vis.length, offset + 120);
-          var chunkFrag = document.createDocumentFragment();
-          for (var j = offset; j < end; j++) {
-            chunkFrag.appendChild(createCardElement(vis[j], showLogo));
-          }
-          grid.appendChild(chunkFrag);
-          offset = end;
-          if (offset < vis.length) {
-            renderBatchTimer = setTimeout(appendNextChunk, 12);
-          }
-        }
-        if (offset < vis.length) {
-          renderBatchTimer = setTimeout(appendNextChunk, 12);
-        }
       }
 
       function highlightPlaying() {
@@ -1025,7 +949,6 @@
       function getYouTubeEmbed(rawUrl) {
         var u = String(rawUrl || "").trim();
         if (!u) return "";
-
         if (/youtube\.com|youtu\.be/i.test(u)) {
           var vid = "";
           var listId = "";
@@ -1034,29 +957,20 @@
           var mList = u.match(/[?&]list=([A-Za-z0-9_-]{6,})/);
           if (mList && mList[1]) listId = mList[1];
           if (!vid && !listId) return "";
-          if (listId && !vid) {
-            return "https://www.youtube.com/embed/videoseries?list=" + encodeURIComponent(listId) + "&autoplay=1&playsinline=1&rel=0";
-          }
-          if (listId && vid) {
-            return "https://www.youtube.com/embed/" + encodeURIComponent(vid) + "?list=" + encodeURIComponent(listId) + "&autoplay=1&playsinline=1&rel=0";
-          }
+          if (listId && !vid) return "https://www.youtube.com/embed/videoseries?list=" + encodeURIComponent(listId) + "&autoplay=1&playsinline=1&rel=0";
+          if (listId && vid) return "https://www.youtube.com/embed/" + encodeURIComponent(vid) + "?list=" + encodeURIComponent(listId) + "&autoplay=1&playsinline=1&rel=0";
           return "https://www.youtube.com/embed/" + encodeURIComponent(vid) + "?autoplay=1&playsinline=1&rel=0";
         }
-
         if (/facebook\.com|fb\.watch/i.test(u)) {
           if (/facebook\.com\/plugins\/video\.php/i.test(u)) return u;
           return "https://www.facebook.com/plugins/video.php?href=" + encodeURIComponent(u) + "&show_text=false&autoplay=true";
         }
-
         return "";
       }
 
       function destroyHls() {
-        clearTimeout(stallTimer);
-        stallTimer = null;
         if (hls) {
           try {
-            hls.stopLoad();
             hls.detachMedia();
             hls.destroy();
           } catch (_e) {}
@@ -1065,41 +979,13 @@
         try {
           video.pause();
           video.removeAttribute("src");
+          video.load();
         } catch (_e2) {}
       }
 
-      function nudgeLiveEdgeIfStalled() {
-        if (isEmbed || video.paused) return;
-        try {
-          if (hls && hls.liveSyncPosition && video.buffered && video.buffered.length > 0) {
-            var endPos = video.buffered.end(video.buffered.length - 1);
-            if (endPos - video.currentTime > 6) {
-              video.currentTime = Math.max(0, hls.liveSyncPosition - 0.5);
-            }
-          }
-          if (video.readyState < 3 && hls) {
-            hls.startLoad();
-          }
-        } catch (_e) {}
-      }
-
-      video.addEventListener("waiting", function () {
-        setStatusLabel("BUFFERING");
-        clearTimeout(stallTimer);
-        stallTimer = setTimeout(nudgeLiveEdgeIfStalled, 1400);
-      });
-
-      video.addEventListener("playing", function () {
-        clearTimeout(stallTimer);
-        stallTimer = null;
-        setStatusLabel("LIVE");
-        syncButtons();
-      });
-
-      video.addEventListener("pause", function () {
-        if (!video.ended) setStatusLabel("PAUSED");
-        syncButtons();
-      });
+      video.addEventListener("waiting", function () { setStatusLabel("BUFFERING"); });
+      video.addEventListener("playing", function () { setStatusLabel("LIVE"); syncButtons(); });
+      video.addEventListener("pause", function () { if (!video.ended) setStatusLabel("PAUSED"); syncButtons(); });
 
       function playChannel(globalIdx, _isAuto) {
         if (!channels.length) return;
@@ -1135,17 +1021,7 @@
         video.style.display = "block";
 
         if (ch.url.toLowerCase().indexOf(".m3u8") !== -1 && window.Hls && window.Hls.isSupported()) {
-          hls = new window.Hls({
-            enableWorker: !isSmartTvDevice,
-            lowLatencyMode: true,
-            backBufferLength: isSmartTvDevice ? 1 : 3,
-            maxBufferLength: isSmartTvDevice ? 3 : 4,
-            maxMaxBufferLength: isSmartTvDevice ? 6 : 8,
-            liveSyncDurationCount: 2,
-            liveMaxLatencyDurationCount: 4,
-            manifestLoadingTimeOut: 12000,
-            fragLoadingTimeOut: 15000
-          });
+          hls = new window.Hls();
           hls.loadSource(ch.url);
           hls.attachMedia(video);
           hls.on(window.Hls.Events.MANIFEST_PARSED, function () {
@@ -1153,15 +1029,7 @@
             if (p && p.catch) p.catch(function () {});
           });
           hls.on(window.Hls.Events.ERROR, function (_evt, data) {
-            if (!data || !data.fatal || !hls) return;
-            setStatusLabel("RETRYING");
-            if (data.type === window.Hls.ErrorTypes.NETWORK_ERROR) {
-              try { hls.startLoad(); } catch (_e) {}
-            } else if (data.type === window.Hls.ErrorTypes.MEDIA_ERROR) {
-              try { hls.recoverMediaError(); } catch (_e2) {}
-            } else {
-              destroyHls();
-            }
+            if (data && data.fatal) setStatusLabel("ERROR");
           });
         } else {
           video.src = ch.url;
@@ -1172,8 +1040,7 @@
       }
 
       function stepChannel(delta) {
-        if (!channels.length) return;
-        playChannel(currentIndex + delta, false);
+        if (channels.length) playChannel(currentIndex + delta, false);
       }
 
       function syncButtons() {
@@ -1198,69 +1065,35 @@
 
       function setPcPip(enable) {
         if (isSmartTvDevice || isEmbed) return;
-        var wantPip = Boolean(enable);
-
         try {
-          if (wantPip) {
+          if (enable) {
             if (isFs) setFullscreen(false);
             if (document.pictureInPictureEnabled && video.requestPictureInPicture && !video.disablePictureInPicture && !isNativePipActive()) {
               var req = video.requestPictureInPicture();
-              if (req && req.then) {
-                req.then(function () {
-                  isPcPip = true;
-                  syncButtons();
-                }).catch(function () {
-                  isPcPip = false;
-                  syncButtons();
-                });
-              }
+              if (req && req.then) req.then(function () { isPcPip = true; syncButtons(); }).catch(function () { isPcPip = false; syncButtons(); });
             }
-          } else {
-            if (isNativePipActive() && document.exitPictureInPicture) {
-              var ex = document.exitPictureInPicture();
-              if (ex && ex.then) {
-                ex.then(function () {
-                  isPcPip = false;
-                  syncButtons();
-                }).catch(function () {});
-              }
-            }
+          } else if (isNativePipActive() && document.exitPictureInPicture) {
+            var ex = document.exitPictureInPicture();
+            if (ex && ex.then) ex.then(function () { isPcPip = false; syncButtons(); }).catch(function () {});
             isPcPip = false;
           }
-        } catch (_e) {
-          isPcPip = false;
-        }
-
+        } catch (_e) { isPcPip = false; }
         syncButtons();
         wakeControls();
       }
 
-      video.addEventListener("enterpictureinpicture", function () {
-        isPcPip = true;
-        syncButtons();
-      });
-
-      video.addEventListener("leavepictureinpicture", function () {
-        isPcPip = false;
-        syncButtons();
-      });
+      video.addEventListener("enterpictureinpicture", function () { isPcPip = true; syncButtons(); });
+      video.addEventListener("leavepictureinpicture", function () { isPcPip = false; syncButtons(); });
 
       function togglePcPip() {
-        if (isSmartTvDevice || isEmbed) return;
-        setPcPip(!isNativePipActive());
+        if (!isSmartTvDevice && !isEmbed) setPcPip(!isNativePipActive());
       }
 
       function togglePlay() {
         wakeControls();
         if (isEmbed) return;
-        if (video.paused) {
-          if (hls) { try { hls.startLoad(); } catch (_e) {} }
-          video.play();
-          showOsd("PLAY");
-        } else {
-          video.pause();
-          showOsd("PAUSE");
-        }
+        if (video.paused) { video.play(); showOsd("PLAY"); }
+        else { video.pause(); showOsd("PAUSE"); }
         syncButtons();
       }
 
@@ -1268,10 +1101,9 @@
         if (isSmartTvDevice) return;
         try {
           if (enter) {
-            var target = screenWrap;
-            var req = target.requestFullscreen || target.webkitRequestFullscreen || target.mozRequestFullScreen || target.msRequestFullscreen;
+            var req = screenWrap.requestFullscreen || screenWrap.webkitRequestFullscreen || screenWrap.mozRequestFullScreen || screenWrap.msRequestFullscreen;
             if (req && !document.fullscreenElement && !document.webkitFullscreenElement) {
-              var res = req.call(target);
+              var res = req.call(screenWrap);
               if (res && res.catch) res.catch(function () {});
             }
           } else {
@@ -1285,52 +1117,23 @@
       }
 
       function lockLandscapeIfMobile(enterLandscape) {
-        if (isPcBrowser || isSmartTvDevice) return;
+        if (isPcBrowser || isSmartTvDevice || !screen.orientation) return;
         try {
-          if (enterLandscape) {
-            if (screen.orientation && typeof screen.orientation.lock === "function") {
-              var lp = screen.orientation.lock("landscape");
-              if (lp && lp.catch) lp.catch(function () {});
-            }
-          } else {
-            if (screen.orientation && typeof screen.orientation.unlock === "function") {
-              screen.orientation.unlock();
-            }
+          if (enterLandscape && typeof screen.orientation.lock === "function") {
+            var lp = screen.orientation.lock("landscape");
+            if (lp && lp.catch) lp.catch(function () {});
+          } else if (!enterLandscape && typeof screen.orientation.unlock === "function") {
+            screen.orientation.unlock();
           }
         } catch (_e) {}
-      }
-
-      function keepFullscreenFrameAlive() {
-        if (isEmbed) {
-          embedFrame.style.display = "block";
-          embedFrame.style.width = "100%";
-          embedFrame.style.height = "100%";
-          return;
-        }
-        try {
-          video.style.display = "block";
-          video.style.width = "100%";
-          video.style.height = "100%";
-          if (hls) { try { hls.startLoad(); } catch (_e) {} }
-          if (video.paused) {
-            var p = video.play();
-            if (p && p.catch) p.catch(function () {});
-          }
-        } catch (_e2) {}
       }
 
       function setFullscreen(enable) {
         if (isNativePipActive() && enable) setPcPip(false);
         isFs = Boolean(enable);
         setBodyClass("tv-fs", isFs);
-        if (!isSmartTvDevice) {
-          tryNativeFullscreen(isFs);
-        }
-        if (!isPcBrowser && !isSmartTvDevice) {
-          lockLandscapeIfMobile(isFs);
-        }
-        keepFullscreenFrameAlive();
-        setTimeout(keepFullscreenFrameAlive, 120);
+        if (!isSmartTvDevice) tryNativeFullscreen(isFs);
+        if (!isPcBrowser && !isSmartTvDevice) lockLandscapeIfMobile(isFs);
         showOsd(isFs ? "FULLSCREEN" : "MAIN SCREEN");
         syncButtons();
         wakeControls();
@@ -1339,15 +1142,10 @@
 
       function handleOrientationChange() {
         if (isPcBrowser || isSmartTvDevice) return;
-        var angle = (screen.orientation && typeof screen.orientation.angle === "number")
-          ? screen.orientation.angle
-          : (typeof window.orientation === "number" ? window.orientation : 0);
+        var angle = (screen.orientation && typeof screen.orientation.angle === "number") ? screen.orientation.angle : (typeof window.orientation === "number" ? window.orientation : 0);
         var isLandscape = Math.abs(angle) === 90 || (window.innerWidth > window.innerHeight && ("ontouchstart" in window || navigator.maxTouchPoints > 0));
-        if (isLandscape && !isFs) {
-          setFullscreen(true);
-        } else if (!isLandscape && isFs) {
-          setFullscreen(false);
-        }
+        if (isLandscape && !isFs) setFullscreen(true);
+        else if (!isLandscape && isFs) setFullscreen(false);
       }
 
       window.addEventListener("orientationchange", handleOrientationChange);
@@ -1369,16 +1167,12 @@
       document.addEventListener("fullscreenchange", handleNativeFsChange);
       document.addEventListener("webkitfullscreenchange", handleNativeFsChange);
 
-      function toggleFullscreen() {
-        setFullscreen(!isFs);
-      }
+      function toggleFullscreen() { setFullscreen(!isFs); }
 
       function getFocusables() {
         var list = [];
         var topChBtns = topChBar.querySelectorAll("button");
-        for (var t = 0; t < topChBtns.length; t++) {
-          if (topChBtns[t].offsetParent !== null) list.push(topChBtns[t]);
-        }
+        for (var t = 0; t < topChBtns.length; t++) if (topChBtns[t].offsetParent !== null) list.push(topChBtns[t]);
         var ctrlBtns = ctrlBar.querySelectorAll("button");
         for (var j = 0; j < ctrlBtns.length; j++) {
           if (ctrlBtns[j].id === "pipBtn" && !isPcBrowser) continue;
@@ -1414,9 +1208,7 @@
       function focusElement(target) {
         if (!target) return;
         var prev = document.querySelectorAll(".tv-focus");
-        for (var i = 0; i < prev.length; i++) {
-          prev[i].className = prev[i].className.replace(/\btv-focus\b/g, "").trim();
-        }
+        for (var i = 0; i < prev.length; i++) prev[i].className = prev[i].className.replace(/\btv-focus\b/g, "").trim();
         focusedEl = target;
         target.className = (target.className + " tv-focus").trim();
         try { target.focus(); } catch (_e) {}
@@ -1425,10 +1217,7 @@
 
       function focusFirstElement() {
         var firstCard = grid.querySelector(".ch-card");
-        if (firstCard) {
-          focusElement(firstCard);
-          return;
-        }
+        if (firstCard) return focusElement(firstCard);
         var list = getFocusables();
         if (list.length) focusElement(list[0]);
       }
@@ -1436,10 +1225,7 @@
       function moveDirectionalFocus(dir) {
         var list = getFocusables();
         if (!list.length) return;
-        if (!focusedEl || list.indexOf(focusedEl) === -1) {
-          focusElement(list[0]);
-          return;
-        }
+        if (!focusedEl || list.indexOf(focusedEl) === -1) return focusElement(list[0]);
 
         var curRect = focusedEl.getBoundingClientRect();
         var cx = curRect.left + curRect.width / 2;
@@ -1452,11 +1238,8 @@
           if (el === focusedEl) continue;
           var r = el.getBoundingClientRect();
           if (r.width === 0 || r.height === 0) continue;
-          var ex = r.left + r.width / 2;
-          var ey = r.top + r.height / 2;
-          var dx = ex - cx;
-          var dy = ey - cy;
-
+          var dx = (r.left + r.width / 2) - cx;
+          var dy = (r.top + r.height / 2) - cy;
           if (dir === "RIGHT" && dx <= 4) continue;
           if (dir === "LEFT" && dx >= -4) continue;
           if (dir === "DOWN" && dy <= 4) continue;
@@ -1465,18 +1248,13 @@
           var primary = (dir === "LEFT" || dir === "RIGHT") ? Math.abs(dx) : Math.abs(dy);
           var secondary = (dir === "LEFT" || dir === "RIGHT") ? Math.abs(dy) : Math.abs(dx);
           var score = primary + secondary * 2.5;
-          if (score < bestScore) {
-            bestScore = score;
-            best = el;
-          }
+          if (score < bestScore) { bestScore = score; best = el; }
         }
 
-        if (best) {
-          focusElement(best);
-        } else {
+        if (best) focusElement(best);
+        else {
           var idx = list.indexOf(focusedEl);
-          if (dir === "RIGHT" || dir === "DOWN") focusElement(list[(idx + 1) % list.length]);
-          else focusElement(list[(idx - 1 + list.length) % list.length]);
+          focusElement(dir === "RIGHT" || dir === "DOWN" ? list[(idx + 1) % list.length] : list[(idx - 1 + list.length) % list.length]);
         }
       }
 
@@ -1489,21 +1267,12 @@
         var gRect = grid.getBoundingClientRect();
         for (var i = 0; i < cards.length; i++) {
           var r = cards[i].getBoundingClientRect();
-          if (r.bottom > gRect.top + 4 && r.top < gRect.bottom - 4) {
-            focusElement(cards[i]);
-            break;
-          }
+          if (r.bottom > gRect.top + 4 && r.top < gRect.bottom - 4) { focusElement(cards[i]); break; }
         }
       }
 
-      prevBtn.onclick = function () {
-        wakeControls();
-        scrollGridByPage(-1);
-      };
-      nextBtn.onclick = function () {
-        wakeControls();
-        scrollGridByPage(1);
-      };
+      prevBtn.onclick = function () { wakeControls(); scrollGridByPage(-1); };
+      nextBtn.onclick = function () { wakeControls(); scrollGridByPage(1); };
       playBtn.onclick = togglePlay;
       pipBtn.onclick = togglePcPip;
       fsBtn.onclick = toggleFullscreen;
@@ -1519,60 +1288,33 @@
           var tabList = getFocusables();
           if (tabList.length) {
             var curIdx = tabList.indexOf(focusedEl);
-            var nextIdx = curIdx === -1 ? 0 : (curIdx + (e.shiftKey ? -1 : 1) + tabList.length) % tabList.length;
-            focusElement(tabList[nextIdx]);
+            focusElement(tabList[(curIdx === -1 ? 0 : curIdx + (e.shiftKey ? -1 : 1) + tabList.length) % tabList.length]);
           }
           return;
         }
         if (code === 33 || key === "PageUp" || code === 167 || code === 428 || code === 223 || code === 11 || key === "ChannelDown" || key === "CH-" || key === "Ch-") {
-          e.preventDefault();
-          scrollGridByPage(-1);
-          return;
+          e.preventDefault(); scrollGridByPage(-1); return;
         }
         if (code === 34 || key === "PageDown" || code === 166 || code === 427 || code === 222 || code === 10 || key === "ChannelUp" || key === "CH+" || key === "Ch+") {
-          e.preventDefault();
-          scrollGridByPage(1);
-          return;
+          e.preventDefault(); scrollGridByPage(1); return;
         }
         if (key === "ArrowUp" || code === 38) {
-          e.preventDefault();
-          if (grid && grid.scrollTop > 0) grid.scrollTop -= 90;
-          moveDirectionalFocus("UP");
-          return;
+          e.preventDefault(); if (grid && grid.scrollTop > 0) grid.scrollTop -= 90; moveDirectionalFocus("UP"); return;
         }
         if (key === "ArrowDown" || code === 40) {
-          e.preventDefault();
-          if (grid) grid.scrollTop += 90;
-          moveDirectionalFocus("DOWN");
-          return;
+          e.preventDefault(); if (grid) grid.scrollTop += 90; moveDirectionalFocus("DOWN"); return;
         }
-        if (key === "ArrowLeft" || code === 37) {
-          e.preventDefault();
-          moveDirectionalFocus("LEFT");
-          return;
-        }
-        if (key === "ArrowRight" || code === 39) {
-          e.preventDefault();
-          moveDirectionalFocus("RIGHT");
-          return;
-        }
+        if (key === "ArrowLeft" || code === 37) { e.preventDefault(); moveDirectionalFocus("LEFT"); return; }
+        if (key === "ArrowRight" || code === 39) { e.preventDefault(); moveDirectionalFocus("RIGHT"); return; }
         if (key === "Enter" || code === 13 || code === 23 || code === 66) {
-          if (focusedEl) {
-            e.preventDefault();
-            focusedEl.click();
-          }
+          if (focusedEl) { e.preventDefault(); focusedEl.click(); }
           return;
         }
         if (key === "Escape" || key === "Backspace" || code === 4 || code === 27 || code === 111) {
-          if (isFs) {
-            e.preventDefault();
-            setFullscreen(false);
-          }
+          if (isFs) { e.preventDefault(); setFullscreen(false); }
           return;
         }
-        if (key === "k" || key === "K" || code === 179) {
-          e.preventDefault(); togglePlay(); return;
-        }
+        if (key === "k" || key === "K" || code === 179) { e.preventDefault(); togglePlay(); return; }
 
         var digit = "";
         if (/^[0-9]$/.test(key)) digit = key;
@@ -1587,11 +1329,8 @@
           digitTimer = setTimeout(function () {
             var target = parseInt(digitBuf, 10);
             digitBuf = "";
-            if (target >= 1 && target <= channels.length) {
-              playChannel(target - 1, false);
-            } else {
-              showOsd("চ্যানেল নেই");
-            }
+            if (target >= 1 && target <= channels.length) playChannel(target - 1, false);
+            else showOsd("চ্যানেল নেই");
           }, NUMBER_DELAY_MS);
         }
       }, true);
@@ -1599,12 +1338,8 @@
       window.RCC_TV_APP = {
         playChannel: function (chNum) {
           var n = parseInt(chNum, 10);
-          if (n >= 1 && n <= channels.length) {
-            playChannel(n - 1, false);
-          } else if (n >= 1) {
-            pendingInitialChannel = n;
-            saveLastChannel(n);
-          }
+          if (n >= 1 && n <= channels.length) playChannel(n - 1, false);
+          else if (n >= 1) { pendingInitialChannel = n; saveLastChannel(n); }
         },
         nextChannel: function () { wakeControls(); stepChannel(1); },
         prevChannel: function () { wakeControls(); stepChannel(-1); },
