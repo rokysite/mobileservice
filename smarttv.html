@@ -3,13 +3,13 @@
 <head>
   <meta charset="UTF-8">
   <meta name="viewport" content="width=device-width, initial-scale=1.0">
-  <!-- YouTube Error 153 এড়াতে strict-origin-when-cross-origin referrer নীতি -->
   <meta name="referrer" content="strict-origin-when-cross-origin">
   <title>RCC TV</title>
-  <!-- HLS (.m3u8) স্ট্রিম চালানোর জন্য hls.js লাইব্রেরি -->
+  <!-- HLS (.m3u8) স্ট্রিম প্লেয়ার -->
   <script src="https://cdn.jsdelivr.net/npm/hls.js@1.5.17/dist/hls.min.js"></script>
+  <!-- YouTube অফিসিয়াল IFrame Player API -->
+  <script src="https://www.youtube.com/iframe_api"></script>
   <style>
-    /* [SECTION 1: বেসিক রিসেট ও বডি লেআউট] */
     * { box-sizing: border-box; margin: 0; padding: 0; }
     html, body {
       width: 100%;
@@ -20,20 +20,16 @@
       font-family: Arial, sans-serif;
       overflow: hidden;
     }
-    /* স্মার্ট টিভি / রিমোট মোডে মাউস কার্সার লুকানো */
     body.input-tv,
     body.input-tv * {
       cursor: none !important;
     }
-    /* রিমোট বা কিবোর্ড ফোকাস হাইলাইট */
     .tv-focus {
       outline: 3px solid #38bdf8 !important;
       outline-offset: 2px !important;
       background: #1e293b !important;
       color: #ffffff !important;
     }
-
-    /* [SECTION 2: মূল অ্যাপ কন্টেইনার ও গ্রিড লেআউট] */
     .app-shell {
       display: flex;
       flex-direction: column;
@@ -80,8 +76,6 @@
       overflow: hidden;
       align-items: start;
     }
-
-    /* [SECTION 3: প্লেয়ার বক্স, টপ বার, স্ক্রিন ও কন্ট্রোলস] */
     .player-box {
       width: 100%;
       background: #181c22;
@@ -140,12 +134,13 @@
       flex: 0 0 auto;
       width: 100%;
       height: 0;
-      padding-top: 56.25%; /* ১৬:৯ অ্যাসপেক্ট রেশিও */
+      padding-top: 56.25%;
       background: #000000;
       overflow: hidden;
       touch-action: manipulation;
     }
-    video, iframe {
+    /* নেটিভ ভিডিও, এম্বেড ফ্রেম ও ইউটিউব প্লেয়ার কন্টেইনার */
+    video, iframe, .yt-holder, .yt-holder iframe {
       position: absolute;
       top: 0;
       left: 0;
@@ -160,7 +155,7 @@
       object-fit: fill;
       cursor: pointer;
     }
-    iframe { display: none; }
+    iframe, .yt-holder { display: none; }
     .osd {
       position: absolute;
       top: 10px;
@@ -190,8 +185,6 @@
       opacity: 0;
       pointer-events: none;
     }
-
-    /* [SECTION 4: স্ক্রলিং টিকার ওভারলে] */
     .ticker-overlay {
       display: none;
       position: absolute;
@@ -220,7 +213,6 @@
       0% { transform: translate3d(0, 0, 0); }
       100% { transform: translate3d(-100%, 0, 0); }
     }
-
     .ctrl-bar {
       position: absolute;
       right: 8px;
@@ -260,8 +252,6 @@
     body.input-tv #pipBtn {
       display: none;
     }
-
-    /* [SECTION 5: চ্যানেল লিস্ট, ক্যাটাগরি বার ও চ্যানেল কার্ড] */
     .channels-box {
       width: 100%;
       height: 100%;
@@ -357,7 +347,6 @@
       word-break: break-word;
     }
 
-    /* [SECTION 6: ফুলস্ক্রিন মোড (.tv-fs) ও রেসপন্সিভ মোবাইল স্টাইল] */
     body.tv-fs .app-shell {
       max-width: 100%;
       padding: 0;
@@ -391,7 +380,9 @@
       z-index: 2147483630;
     }
     body.tv-fs .screen-wrap video,
-    body.tv-fs .screen-wrap iframe {
+    body.tv-fs .screen-wrap iframe,
+    body.tv-fs .screen-wrap .yt-holder,
+    body.tv-fs .screen-wrap .yt-holder iframe {
       position: absolute;
       top: 0;
       left: 0;
@@ -426,10 +417,8 @@
   </style>
 </head>
 <body>
-  <!-- [SECTION 7: HTML স্ট্রাকচার] -->
   <div class="app-shell" id="appShell">
     <main class="layout">
-      <!-- বাম পাশে ভিডিও প্লেয়ার সেকশন -->
       <section class="player-box" id="playerBox">
         <div class="now-bar">
           <div class="player-title-group">
@@ -446,12 +435,13 @@
             <button type="button" class="ctrl-btn" id="prevBtn">CH -</button>
             <button type="button" class="ctrl-btn" id="nextBtn">CH +</button>
           </div>
-          <!-- সরাসরি HLS/MP4 স্ট্রিমের জন্য <video> -->
+          <!-- ১. সরাসরি HLS / MP4 প্লেয়ার -->
           <video id="video" autoplay playsinline></video>
-          <!-- YouTube / Facebook / এম্বেড লিংকের জন্য <iframe> -->
+          <!-- ২. অফিসিয়াল YouTube প্লেয়ার কন্টেইনার -->
+          <div id="ytPlayerHolder" class="yt-holder"></div>
+          <!-- ৩. Facebook ও অন্যান্য এম্বেড প্লেয়ার -->
           <iframe id="embedFrame" referrerpolicy="strict-origin-when-cross-origin" allow="autoplay; fullscreen; encrypted-media; picture-in-picture; web-share" allowfullscreen></iframe>
 
-          <!-- চ্যানেল ১০-এর স্ক্রলিং টিকার -->
           <div class="ticker-overlay" id="tickerOverlay">
             <div class="ticker-track" id="tickerTrack"></div>
           </div>
@@ -464,7 +454,6 @@
         </div>
       </section>
 
-      <!-- ডান পাশে ক্যাটাগরি ও চ্যানেল লিস্ট সেকশন -->
       <aside class="channels-box">
         <div class="list-header">
           <span>চ্যানেল লিস্ট</span>
@@ -478,15 +467,12 @@
 
   <script>
     (function () {
-      /* =====================================================================
-         [SECTION 8: মূল কনফিগারেশন — এখান থেকে সময়, GAS লিংক ও টিকার বদলাবেন]
-         ===================================================================== */
       var GAS_WEB_APP_URL = "https://script.google.com/macros/s/AKfycbyKjWZd9Vdeky_48EZIVlEAiV93qjZNYrv3xhHXotlOqozcB6FOCTnTBw8hJae650C85g/exec";
       var CACHE_KEY = "rokysmart_tv_channels_v17";
-      var SYNC_INTERVAL_MINUTES = 5; // অটো-সিঙ্ক ব্যবধান (মিনিটে) — ইচ্ছামতো ৫, ১০ বা অন্য সংখ্যা দিন
-      var NUMBER_DELAY_MS = 900; // রিমোটের একাধিক ডিজিট চাপার অপেক্ষার সময় (ms)
-      var CONTROLS_HIDE_MS = 4000; // কন্ট্রোল বার অটো-হাইড হওয়ার সময় (ms)
-      var TICKER_INTERVAL_MS = 15 * 60 * 1000; // টিকার পুনরায় চালানোর ব্যবধান
+      var SYNC_INTERVAL_MINUTES = 5;
+      var NUMBER_DELAY_MS = 900;
+      var CONTROLS_HIDE_MS = 4000;
+      var TICKER_INTERVAL_MS = 15 * 60 * 1000;
       var DEFAULT_TICKER_TEXT = "";
       var SINGLE_CHANNEL_TICKER = {
         channel: 10,
@@ -494,16 +480,12 @@
       };
       var CHANNEL_TICKER_RULES = [];
 
-      // সার্ভার বা ক্যাশ না পাওয়া গেলে ব্যাকআপ চ্যানেল
       var FALLBACK_CHANNELS = [
         { name: "Channel 01", category: "Bangla", logo: "", url: "https://test-streams.mux.dev/x36xhzz/x36xhzz.m3u8" },
         { name: "Channel 02", category: "Entertainment", logo: "", url: "https://commondatastorage.googleapis.com/gtv-videos-bucket/sample/ForBiggerBlazes.mp4" },
         { name: "Channel 03", category: "News", logo: "", url: "https://test-streams.mux.dev/pts_shift/master.m3u8" }
       ];
 
-      /* =====================================================================
-         [SECTION 9: ডিভাইস শনাক্তকরণ (PC, Mobile, Smart TV / MimTv)]
-         ===================================================================== */
       function cleanChannelName(rawName, fallbackIndex) {
         var s = String(rawName || "").trim();
         s = s
@@ -546,9 +528,9 @@
         setInputMode("tv");
       }
 
-      /* [SECTION 10: DOM রেফারেন্স ও স্টেট ভেরিয়েবল] */
       var screenWrap = document.getElementById("screenWrap");
       var video = document.getElementById("video");
+      var ytPlayerHolder = document.getElementById("ytPlayerHolder");
       var embedFrame = document.getElementById("embedFrame");
       var osd = document.getElementById("osd");
       var nowLogo = document.getElementById("nowLogo");
@@ -572,9 +554,16 @@
       var activeCategory = "All";
       var currentIndex = 0;
       var activeUrl = "";
+      var activeEmbedUrl = "";
       var hasStartedPlayback = false;
       var focusedEl = null;
       var hls = null;
+      var ytPlayer = null;
+      var ytApiReady = Boolean(window.YT && window.YT.Player);
+      var pendingYtSpec = null;
+      var userPausedYt = false;
+      var ytKeepAliveTimer = null;
+      var fbKeepAliveTimer = null;
       var osdTimer = null;
       var digitTimer = null;
       var hideControlsTimer = null;
@@ -583,11 +572,20 @@
       var activeTickerText = "";
       var digitBuf = "";
       var isEmbed = false;
+      var isYouTubeMode = false;
       var isFs = false;
       var isPcPip = false;
       var pendingInitialChannel = 0;
 
-      /* [SECTION 11: স্ট্যাটাস, লোগো, OSD ও কন্ট্রোল অটো-হাইড] */
+      window.onYouTubeIframeAPIReady = function () {
+        ytApiReady = true;
+        if (pendingYtSpec) {
+          var spec = pendingYtSpec;
+          pendingYtSpec = null;
+          mountYouTubePlayer(spec);
+        }
+      };
+
       function setStatusLabel(label) {
         if (streamStatus) streamStatus.textContent = label;
       }
@@ -600,12 +598,8 @@
           nowLogo.style.display = "none";
           return;
         }
-        nowLogo.onerror = function () {
-          nowLogo.style.display = "none";
-        };
-        nowLogo.onload = function () {
-          nowLogo.style.display = "block";
-        };
+        nowLogo.onerror = function () { nowLogo.style.display = "none"; };
+        nowLogo.onload = function () { nowLogo.style.display = "block"; };
         nowLogo.src = src;
         nowLogo.style.display = "block";
       }
@@ -641,11 +635,11 @@
         if (e.target && (e.target.tagName === "BUTTON" || (e.target.closest && e.target.closest("button")))) return;
         if (isPcBrowser) {
           setInputMode("mouse");
-          if (!isEmbed) togglePlay();
+          if (!isEmbed || isYouTubeMode) togglePlay();
           else wakeControls();
         } else if (!isSmartTvDevice && "ontouchstart" in window) {
           setInputMode("touch");
-          if (!isEmbed) togglePlay();
+          if (!isEmbed || isYouTubeMode) togglePlay();
           else wakeControls();
         } else {
           wakeControls();
@@ -660,7 +654,6 @@
         osdTimer = setTimeout(function () { osd.style.display = "none"; }, ms || 2000);
       }
 
-      /* [SECTION 12: স্ক্রলিং টিকার কন্ট্রোল] */
       function resolveTicker(chNumber) {
         if (Array.isArray(CHANNEL_TICKER_RULES)) {
           for (var i = 0; i < CHANNEL_TICKER_RULES.length; i++) {
@@ -705,7 +698,6 @@
         }, TICKER_INTERVAL_MS);
       }
 
-      /* [SECTION 13: সর্বশেষ দেখা চ্যানেল সংরক্ষণ ও পাঠ] */
       function saveLastChannel(num) {
         if (!num || num < 1) return;
         try { localStorage.setItem("rokysmart_last_ch", String(num)); } catch (_e) {}
@@ -727,7 +719,6 @@
         return 1;
       }
 
-      /* [SECTION 14: ক্যাটাগরি, M3U পার্সিং ও লোকাল ক্যাশ] */
       function normalizeCat(raw) {
         var g = String(raw || "Bangla").trim();
         if (!g) return "Bangla";
@@ -823,9 +814,6 @@
         } catch (_e) {}
       }
 
-      /* =====================================================================
-         [SECTION 15: Google Apps Script সার্ভার সিঙ্ক ও পিরিয়ডিক অটো-আপডেট]
-         ===================================================================== */
       function requestText(url, cb) {
         try {
           var xhr = new XMLHttpRequest();
@@ -853,7 +841,6 @@
         return [];
       }
 
-      // চলমান চ্যানেলের লিংক একই থাকলে ভিডিও না কেটে লিস্ট আপডেট করে, লিংক বদলালে নতুন লিংক চালায়
       function syncChannelsWithCurrentPlayback(newList, shouldStartPlayback) {
         var prevIdx = currentIndex;
         var prevUrl = activeUrl;
@@ -933,7 +920,6 @@
         }
       });
 
-      /* [SECTION 16: ক্যাটাগরি ও চ্যানেল গ্রিড রেন্ডারিং] */
       function getVisibleChannels() {
         var list = [];
         for (var i = 0; i < channels.length; i++) {
@@ -1046,8 +1032,141 @@
       }
 
       /* =====================================================================
-         [SECTION 17: YouTube প্লেলিস্ট/ভিডিও ও Facebook এম্বেড URL তৈরি]
+         YouTube IFrame Player API + Facebook Video Player শনাক্তকরণ ও মাউন্টিং
          ===================================================================== */
+      function parseYouTubeSpec(rawUrl) {
+        var u = String(rawUrl || "").trim();
+        if (!/youtube\.com|youtu\.be/i.test(u)) return null;
+        var vid = "";
+        var listId = "";
+        var mEmbed = u.match(/youtube\.com\/embed\/([A-Za-z0-9_-]{4,})/);
+        if (mEmbed && mEmbed[1] && mEmbed[1] !== "videoseries") vid = mEmbed[1];
+        var m1 = u.match(/(?:youtube\.com\/watch\?.*v=|youtu\.be\/|youtube\.com\/live\/|youtube\.com\/shorts\/|youtube\.com\/v\/)([A-Za-z0-9_-]{4,})/);
+        if (!vid && m1 && m1[1]) vid = m1[1];
+        var mList = u.match(/[?&]list=([A-Za-z0-9_-]{4,})/);
+        if (mList && mList[1]) listId = mList[1];
+        return { videoId: vid, listId: listId, rawUrl: u };
+      }
+
+      function destroyYouTubePlayer() {
+        clearInterval(ytKeepAliveTimer);
+        ytKeepAliveTimer = null;
+        pendingYtSpec = null;
+        isYouTubeMode = false;
+        userPausedYt = false;
+        if (ytPlayer) {
+          try { ytPlayer.destroy(); } catch (_e) {}
+          ytPlayer = null;
+        }
+        ytPlayerHolder.innerHTML = "";
+        ytPlayerHolder.style.display = "none";
+      }
+
+      function mountYouTubePlayer(spec) {
+        isYouTubeMode = true;
+        isEmbed = true;
+        userPausedYt = false;
+        video.style.display = "none";
+        embedFrame.removeAttribute("src");
+        embedFrame.style.display = "none";
+        ytPlayerHolder.style.display = "block";
+
+        if (!window.YT || !window.YT.Player) {
+          pendingYtSpec = spec;
+          setStatusLabel("YT LOADING");
+          return;
+        }
+
+        if (ytPlayer) {
+          try { ytPlayer.destroy(); } catch (_e) {}
+          ytPlayer = null;
+        }
+        ytPlayerHolder.innerHTML = '<div id="ytApiMountTarget"></div>';
+
+        var playerVars = {
+          autoplay: 1,
+          controls: 1,
+          playsinline: 1,
+          rel: 0,
+          modestbranding: 1,
+          fs: 1,
+          iv_load_policy: 3,
+          origin: window.location.origin
+        };
+        if (spec.listId) {
+          playerVars.listType = "playlist";
+          playerVars.list = spec.listId;
+          playerVars.loop = 1;
+        } else if (spec.videoId) {
+          playerVars.loop = 1;
+          playerVars.playlist = spec.videoId;
+        }
+
+        var cfg = {
+          width: "100%",
+          height: "100%",
+          playerVars: playerVars,
+          events: {
+            onReady: function (ev) {
+              setStatusLabel("YOUTUBE");
+              try {
+                ev.target.playVideo();
+              } catch (_e) {}
+              syncButtons();
+            },
+            onStateChange: function (ev) {
+              if (!window.YT || !window.YT.PlayerState) return;
+              var st = ev.data;
+              if (st === window.YT.PlayerState.PLAYING) {
+                userPausedYt = false;
+                setStatusLabel("YOUTUBE LIVE");
+              } else if (st === window.YT.PlayerState.BUFFERING) {
+                setStatusLabel("BUFFERING");
+              } else if (st === window.YT.PlayerState.PAUSED) {
+                setStatusLabel("PAUSED");
+                if (!userPausedYt && isSmartTvDevice) {
+                  setTimeout(function () {
+                    if (isYouTubeMode && !userPausedYt && ytPlayer && ytPlayer.playVideo) {
+                      try { ytPlayer.playVideo(); } catch (_e) {}
+                    }
+                  }, 1500);
+                }
+              } else if (st === window.YT.PlayerState.ENDED) {
+                try {
+                  if (spec.listId && ytPlayer.nextVideo) ytPlayer.nextVideo();
+                  else if (ytPlayer.playVideo) ytPlayer.playVideo();
+                } catch (_e) {}
+              }
+              syncButtons();
+            },
+            onError: function () {
+              setStatusLabel("YT RETRY");
+              setTimeout(function () {
+                if (isYouTubeMode && ytPlayer && ytPlayer.playVideo) {
+                  try { ytPlayer.playVideo(); } catch (_e) {}
+                }
+              }, 2500);
+            }
+          }
+        };
+        if (spec.videoId) cfg.videoId = spec.videoId;
+
+        ytPlayer = new window.YT.Player("ytApiMountTarget", cfg);
+
+        clearInterval(ytKeepAliveTimer);
+        ytKeepAliveTimer = setInterval(function () {
+          if (!isYouTubeMode || !ytPlayer || userPausedYt || document.hidden) return;
+          try {
+            if (typeof ytPlayer.getPlayerState === "function") {
+              var s = ytPlayer.getPlayerState();
+              if (s !== 1 && s !== 3 && typeof ytPlayer.playVideo === "function") {
+                ytPlayer.playVideo();
+              }
+            }
+          } catch (_e) {}
+        }, 12000);
+      }
+
       function appendEmbedParams(baseUrl, pairs) {
         var sep = baseUrl.indexOf("?") === -1 ? "?" : "&";
         var extra = [];
@@ -1064,51 +1183,40 @@
         return /\.(?:m3u8|mp4|webm|ogg|ogv|mpd|m4a|mp3)(?:[?#].*)?$/i.test(u) || /^blob:|^data:video\//i.test(u);
       }
 
-      function getEmbedUrl(rawUrl) {
+      function getFacebookOrOtherEmbedUrl(rawUrl) {
         var u = String(rawUrl || "").trim();
         if (!u) return "";
-
-        if (/youtube\.com|youtu\.be/i.test(u)) {
-          if (/youtube\.com\/embed\//i.test(u)) {
-            return appendEmbedParams(u, [["autoplay", "1"], ["playsinline", "1"], ["rel", "0"]]);
-          }
-          var vid = "";
-          var listId = "";
-          var m1 = u.match(/(?:youtube\.com\/watch\?.*v=|youtu\.be\/|youtube\.com\/live\/|youtube\.com\/shorts\/|youtube\.com\/v\/)([A-Za-z0-9_-]{4,})/);
-          if (m1 && m1[1]) vid = m1[1];
-          var mList = u.match(/[?&]list=([A-Za-z0-9_-]{4,})/);
-          if (mList && mList[1]) listId = mList[1];
-
-          if (listId && !vid) {
-            return "https://www.youtube.com/embed/videoseries?list=" + encodeURIComponent(listId) + "&autoplay=1&playsinline=1&rel=0";
-          }
-          if (vid && listId) {
-            return "https://www.youtube.com/embed/" + encodeURIComponent(vid) + "?list=" + encodeURIComponent(listId) + "&autoplay=1&playsinline=1&rel=0";
-          }
-          if (vid) {
-            return "https://www.youtube.com/embed/" + encodeURIComponent(vid) + "?autoplay=1&playsinline=1&rel=0";
-          }
-          return appendEmbedParams(u, [["autoplay", "1"], ["playsinline", "1"], ["rel", "0"]]);
-        }
-
         if (/facebook\.com|fb\.watch/i.test(u)) {
           if (/facebook\.com\/plugins\/video\.php/i.test(u)) {
-            return appendEmbedParams(u, [["autoplay", "true"], ["show_text", "false"]]);
+            return appendEmbedParams(u, [["autoplay", "true"], ["show_text", "false"], ["allowfullscreen", "true"]]);
           }
-          return "https://www.facebook.com/plugins/video.php?href=" + encodeURIComponent(u) + "&show_text=false&autoplay=true";
+          return "https://www.facebook.com/plugins/video.php?href=" + encodeURIComponent(u) + "&show_text=false&autoplay=true&allowfullscreen=true";
         }
-
-        if (!isDirectMediaUrl(u)) {
-          return u;
-        }
-
+        if (!isDirectMediaUrl(u)) return u;
         return "";
       }
 
-      /* =====================================================================
-         [SECTION 18: মূল প্লেয়ার ইঞ্জিন (playChannel, HLS.js, <video>, <iframe>)]
-         ===================================================================== */
+      function stopFbKeepAlive() {
+        clearInterval(fbKeepAliveTimer);
+        fbKeepAliveTimer = null;
+        activeEmbedUrl = "";
+      }
+
+      function startFbKeepAlive(url) {
+        stopFbKeepAlive();
+        activeEmbedUrl = url;
+        if (!isSmartTvDevice || !url) return;
+        fbKeepAliveTimer = setInterval(function () {
+          if (document.hidden || !isEmbed || isYouTubeMode || activeEmbedUrl !== url) return;
+          if (!embedFrame.src || embedFrame.src === "about:blank") {
+            embedFrame.src = url;
+          }
+        }, 30000);
+      }
+
       function destroyHls() {
+        destroyYouTubePlayer();
+        stopFbKeepAlive();
         if (hls) {
           try {
             hls.detachMedia();
@@ -1158,26 +1266,44 @@
         wakeControls();
 
         destroyHls();
-        var embedUrl = getEmbedUrl(ch.url);
+
+        // ১. YouTube লিংক বা প্লেলিস্ট হলে অফিসিয়াল YouTube প্লেয়ার ভেতরে চালু হবে
+        var ytSpec = parseYouTubeSpec(ch.url);
+        if (ytSpec) {
+          mountYouTubePlayer(ytSpec);
+          syncButtons();
+          return;
+        }
+
+        // ২. Facebook বা অন্যান্য ওয়েব এম্বেড হলে Facebook প্লেয়ার ভেতরে চালু হবে
+        var embedUrl = getFacebookOrOtherEmbedUrl(ch.url);
         if (embedUrl) {
           isEmbed = true;
+          isYouTubeMode = false;
           video.style.display = "none";
           embedFrame.style.display = "block";
           embedFrame.removeAttribute("src");
           void embedFrame.offsetWidth;
           embedFrame.src = embedUrl;
-          setStatusLabel("EMBED");
+          startFbKeepAlive(embedUrl);
+          setStatusLabel(/facebook\.com|fb\.watch/i.test(ch.url) ? "FACEBOOK" : "EMBED");
           syncButtons();
           return;
         }
 
+        // ৩. সরাসরি .m3u8 / .mp4 স্ট্রিম
         isEmbed = false;
+        isYouTubeMode = false;
         embedFrame.removeAttribute("src");
         embedFrame.style.display = "none";
         video.style.display = "block";
 
         if (ch.url.toLowerCase().indexOf(".m3u8") !== -1 && window.Hls && window.Hls.isSupported()) {
-          hls = new window.Hls();
+          hls = new window.Hls({
+            enableWorker: true,
+            lowLatencyMode: false,
+            backBufferLength: 30
+          });
           hls.loadSource(ch.url);
           hls.attachMedia(video);
           hls.on(window.Hls.Events.MANIFEST_PARSED, function () {
@@ -1185,7 +1311,10 @@
             if (p && p.catch) p.catch(function () {});
           });
           hls.on(window.Hls.Events.ERROR, function (_evt, data) {
-            if (data && data.fatal) setStatusLabel("ERROR");
+            if (data && data.fatal) {
+              setStatusLabel("ERROR");
+              try { hls.startLoad(); } catch (_r) {}
+            }
           });
         } else {
           video.src = ch.url;
@@ -1199,9 +1328,13 @@
         if (channels.length) playChannel(currentIndex + delta, false);
       }
 
-      /* [SECTION 19: Play/Pause, PiP ও Fullscreen কন্ট্রোলস] */
       function syncButtons() {
-        playBtn.textContent = video.paused ? "Play" : "Pause";
+        if (isYouTubeMode && ytPlayer && typeof ytPlayer.getPlayerState === "function") {
+          var ytState = ytPlayer.getPlayerState();
+          playBtn.textContent = (ytState === 1 || ytState === 3) ? "Pause" : "Play";
+        } else {
+          playBtn.textContent = video.paused ? "Play" : "Pause";
+        }
         fsBtn.textContent = isFs ? "Exit FS" : "Fullscreen";
         pipBtn.textContent = isPcPip ? "Exit PiP" : "PiP";
         if (isFs) {
@@ -1248,6 +1381,22 @@
 
       function togglePlay() {
         wakeControls();
+        if (isYouTubeMode && ytPlayer) {
+          try {
+            var st = typeof ytPlayer.getPlayerState === "function" ? ytPlayer.getPlayerState() : -1;
+            if (st === 1 || st === 3) {
+              userPausedYt = true;
+              ytPlayer.pauseVideo();
+              showOsd("PAUSE");
+            } else {
+              userPausedYt = false;
+              ytPlayer.playVideo();
+              showOsd("PLAY");
+            }
+          } catch (_e) {}
+          syncButtons();
+          return;
+        }
         if (isEmbed) return;
         if (video.paused) { video.play(); showOsd("PLAY"); }
         else { video.pause(); showOsd("PAUSE"); }
@@ -1326,9 +1475,6 @@
 
       function toggleFullscreen() { setFullscreen(!isFs); }
 
-      /* =====================================================================
-         [SECTION 20: টিভি রিমোট কন্ট্রোল, ডিরেকশনাল ফোকাস ও নম্বর ইনপুট (0-9)]
-         ===================================================================== */
       function getFocusables() {
         var list = [];
         var topChBtns = topChBar.querySelectorAll("button");
@@ -1495,9 +1641,6 @@
         }
       }, true);
 
-      /* =====================================================================
-         [SECTION 21: Android WebView ব্রিজ (window.RCC_TV_APP) ও স্টার্টআপ]
-         ===================================================================== */
       window.RCC_TV_APP = {
         playChannel: function (chNum) {
           var n = parseInt(chNum, 10);
