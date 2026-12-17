@@ -454,11 +454,18 @@
       var CONTROLS_HIDE_MS = 4000;
       var TICKER_INTERVAL_MS = 15 * 60 * 1000;
       var DEFAULT_TICKER_TEXT = "";
-      var SINGLE_CHANNEL_TICKER = {
-        channel: 10,
+
+      /* একাধিক চ্যানেলে একই লেখা চালাতে চাইলে channels অ্যারেতে নম্বর দিন */
+      var SHARED_TICKER = {
+        channels: [2, 5,],
         text: "রিয়াদ মোবাইল সার্ভিসিং সেন্টার- এখানে মোবাইল, কম্পিউটার ও ইলেকট্রনিক্স যন্ত্রাংশ সার্ভিস করা হয়। মোবাইল আনলক ও ফ্লাস করা হয়। যোগাযোগ- 01718167671 তুল্লাপট্টি বাজার রহনপুর।"
       };
-      var CHANNEL_TICKER_RULES = [];
+
+      /* আলাদা আলাদা চ্যানেলে আলাদা লেখা দিতে চাইলে নিচের লিস্টে যোগ করুন */
+      var CHANNEL_TICKER_RULES = [
+        // { channel: 5, text: "৫ নম্বর চ্যানেলের আলাদা লেখা এখানে লিখুন..." },
+        // { channel: 8, text: "৮ নম্বর চ্যানেলের আলাদা লেখা এখানে লিখুন..." }
+      ];
 
       var FALLBACK_CHANNELS = [
         { name: "Channel 01", category: "Bangla", logo: "", url: "https://test-streams.mux.dev/x36xhzz/x36xhzz.m3u8" }
@@ -631,11 +638,17 @@
         if (Array.isArray(CHANNEL_TICKER_RULES)) {
           for (var i = 0; i < CHANNEL_TICKER_RULES.length; i++) {
             var r = CHANNEL_TICKER_RULES[i];
-            if (r && Number(r.channel) === Number(chNumber) && String(r.text || "").trim()) return String(r.text).trim();
+            if (r && Number(r.channel) === Number(chNumber) && String(r.text || "").trim()) {
+              return String(r.text).trim();
+            }
           }
         }
-        if (SINGLE_CHANNEL_TICKER && Number(SINGLE_CHANNEL_TICKER.channel) === Number(chNumber) && String(SINGLE_CHANNEL_TICKER.text || "").trim()) {
-          return String(SINGLE_CHANNEL_TICKER.text).trim();
+        if (SHARED_TICKER && Array.isArray(SHARED_TICKER.channels) && String(SHARED_TICKER.text || "").trim()) {
+          for (var c = 0; c < SHARED_TICKER.channels.length; c++) {
+            if (Number(SHARED_TICKER.channels[c]) === Number(chNumber)) {
+              return String(SHARED_TICKER.text).trim();
+            }
+          }
         }
         return String(DEFAULT_TICKER_TEXT || "").trim();
       }
