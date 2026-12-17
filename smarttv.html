@@ -457,7 +457,7 @@
 
       /* একাধিক চ্যানেলে একই লেখা চালাতে চাইলে channels অ্যারেতে নম্বর দিন */
       var SHARED_TICKER = {
-        channels: [2, 5,],
+        channels: [2, 5, ],
         text: "রিয়াদ মোবাইল সার্ভিসিং সেন্টার- এখানে মোবাইল, কম্পিউটার ও ইলেকট্রনিক্স যন্ত্রাংশ সার্ভিস করা হয়। মোবাইল আনলক ও ফ্লাস করা হয়। যোগাযোগ- 01718167671 তুল্লাপট্টি বাজার রহনপুর।"
       };
 
@@ -474,10 +474,11 @@
       function cleanChannelName(rawName, fallbackIndex) {
         var s = String(rawName || "").trim();
         s = s
-          .replace(/\s*[\(\[\{]\s*(?:144|240|360|480|720|1080|1440|2160|4k|uhd|fhd|hd|sd)\s*[pP]?\s*[\)\]\}]\s*/gi, " ")
-          .replace(/\s*[-|•/]\s*(?:144|240|360|480|720|1080|1440|2160|4k|uhd|fhd|hd|sd)\s*[pP]?\b/gi, " ")
-          .replace(/\s*\b(?:480p|720p|1080p|2160p|4k)\b/gi, " ")
+          .replace(/\s*[\(\[\{]\s*(?:\d{3,4}\s*[pPiI]?|4k|8k|uhd|fhd|hd|sd|hevc|fps)\s*[\)\]\}]\s*/gi, " ")
+          .replace(/\s*[-|•/]\s*(?:\d{3,4}\s*[pPiI]?|4k|8k|uhd|fhd|hd|sd)\b/gi, " ")
+          .replace(/\s*\b(?:\d{3,4}\s*[pPiI]|4k|8k|uhd|fhd|hd|sd)\b/gi, " ")
           .replace(/\s{2,}/g, " ")
+          .replace(/[-|•/]+\s*$/, "")
           .trim();
         return s || ("Channel " + (fallbackIndex || 1));
       }
