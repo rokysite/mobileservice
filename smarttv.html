@@ -170,21 +170,6 @@
       display: none;
       z-index: 25;
     }
-    .top-ch-bar {
-      position: absolute;
-      top: 10px;
-      right: 10px;
-      display: flex;
-      align-items: center;
-      gap: 5px;
-      z-index: 25;
-      opacity: 1;
-      transition: opacity 0.25s ease;
-    }
-    .top-ch-bar.hidden-bar {
-      opacity: 0;
-      pointer-events: none;
-    }
     .ticker-overlay {
       display: none;
       position: absolute;
@@ -396,7 +381,6 @@
       bottom: 54px;
     }
     body.tv-fs .osd,
-    body.tv-fs .top-ch-bar,
     body.tv-fs .ctrl-bar {
       z-index: 2147483640;
     }
@@ -431,10 +415,6 @@
         </div>
         <div class="screen-wrap" id="screenWrap">
           <div class="osd" id="osd"></div>
-          <div class="top-ch-bar" id="topChBar">
-            <button type="button" class="ctrl-btn" id="prevBtn">CH -</button>
-            <button type="button" class="ctrl-btn" id="nextBtn">CH +</button>
-          </div>
           <!-- ১. সরাসরি HLS / MP4 প্লেয়ার -->
           <video id="video" autoplay playsinline></video>
           <!-- ২. অফিসিয়াল YouTube প্লেয়ার কন্টেইনার -->
@@ -481,9 +461,7 @@
       var CHANNEL_TICKER_RULES = [];
 
       var FALLBACK_CHANNELS = [
-        { name: "Channel 01", category: "Bangla", logo: "", url: "https://test-streams.mux.dev/x36xhzz/x36xhzz.m3u8" },
-        { name: "Channel 02", category: "Entertainment", logo: "", url: "https://commondatastorage.googleapis.com/gtv-videos-bucket/sample/ForBiggerBlazes.mp4" },
-        { name: "Channel 03", category: "News", logo: "", url: "https://test-streams.mux.dev/pts_shift/master.m3u8" }
+        { name: "Channel 01", category: "Bangla", logo: "", url: "https://test-streams.mux.dev/x36xhzz/x36xhzz.m3u8" }
       ];
 
       function cleanChannelName(rawName, fallbackIndex) {
@@ -539,13 +517,10 @@
       var countInfo = document.getElementById("countInfo");
       var grid = document.getElementById("grid");
       var catRow = document.getElementById("catRow");
-      var topChBar = document.getElementById("topChBar");
       var ctrlBar = document.getElementById("ctrlBar");
       var tickerOverlay = document.getElementById("tickerOverlay");
       var tickerTrack = document.getElementById("tickerTrack");
 
-      var prevBtn = document.getElementById("prevBtn");
-      var nextBtn = document.getElementById("nextBtn");
       var playBtn = document.getElementById("playBtn");
       var pipBtn = document.getElementById("pipBtn");
       var fsBtn = document.getElementById("fsBtn");
@@ -606,11 +581,9 @@
 
       function wakeControls() {
         ctrlBar.className = ctrlBar.className.replace(/\bhidden-bar\b/g, "").trim();
-        topChBar.className = topChBar.className.replace(/\bhidden-bar\b/g, "").trim();
         clearTimeout(hideControlsTimer);
         hideControlsTimer = setTimeout(function () {
           if (ctrlBar.className.indexOf("hidden-bar") === -1) ctrlBar.className = (ctrlBar.className + " hidden-bar").trim();
-          if (topChBar.className.indexOf("hidden-bar") === -1) topChBar.className = (topChBar.className + " hidden-bar").trim();
         }, CONTROLS_HIDE_MS);
       }
 
@@ -867,7 +840,7 @@
             setNowLogo(curCh.logo);
             nowPlaying.textContent = String(safeIdx + 1).padStart(2, "0") + " - " + cleanChannelName(curCh.name, safeIdx + 1);
           }
-          highlightPlaying();
+          renderGrid();
         }
       }
 
@@ -920,13 +893,21 @@
         }
       });
 
+      /* যে চ্যানেলটি প্লে হচ্ছে, সেটিকে লিস্টের সবার উপরে রেখে ভিজিবল লিস্ট তৈরি */
       function getVisibleChannels() {
-        var list = [];
+        var activeItem = null;
+        var restList = [];
         for (var i = 0; i < channels.length; i++) {
-          if (activeCategory === "All" || channels[i].category.toLowerCase() === activeCategory.toLowerCase()) {
-            list.push({ ch: channels[i], globalIdx: i });
+          var matchesCat = (activeCategory === "All" || channels[i].category.toLowerCase() === activeCategory.toLowerCase());
+          if (i === currentIndex && hasStartedPlayback) {
+            activeItem = { ch: channels[i], globalIdx: i };
+          } else if (matchesCat) {
+            restList.push({ ch: channels[i], globalIdx: i });
           }
         }
+        var list = [];
+        if (activeItem) list.push(activeItem);
+        for (var j = 0; j < restList.length; j++) list.push(restList[j]);
         return list;
       }
 
@@ -964,7 +945,7 @@
       function createCardElement(item) {
         var card = document.createElement("button");
         card.type = "button";
-        card.className = "ch-card" + (item.globalIdx === currentIndex ? " playing" : "");
+        card.className = "ch-card" + (item.globalIdx === currentIndex && hasStartedPlayback ? " playing" : "");
         card.setAttribute("data-global-idx", String(item.globalIdx));
 
         var topEl = document.createElement("div");
@@ -1017,18 +998,11 @@
           frag.appendChild(createCardElement(vis[i]));
         }
         grid.appendChild(frag);
+        grid.scrollTop = 0;
       }
 
       function highlightPlaying() {
-        var cards = grid.querySelectorAll(".ch-card");
-        for (var i = 0; i < cards.length; i++) {
-          var gIdx = parseInt(cards[i].getAttribute("data-global-idx"), 10);
-          if (gIdx === currentIndex) {
-            if (cards[i].className.indexOf("playing") === -1) cards[i].className += " playing";
-          } else {
-            cards[i].className = cards[i].className.replace(/\bplaying\b/g, "").trim();
-          }
-        }
+        renderGrid();
       }
 
       /* =====================================================================
@@ -1477,8 +1451,6 @@
 
       function getFocusables() {
         var list = [];
-        var topChBtns = topChBar.querySelectorAll("button");
-        for (var t = 0; t < topChBtns.length; t++) if (topChBtns[t].offsetParent !== null) list.push(topChBtns[t]);
         var ctrlBtns = ctrlBar.querySelectorAll("button");
         for (var j = 0; j < ctrlBtns.length; j++) {
           if (ctrlBtns[j].id === "pipBtn" && !isPcBrowser) continue;
@@ -1577,8 +1549,6 @@
         }
       }
 
-      prevBtn.onclick = function () { wakeControls(); scrollGridByPage(-1); };
-      nextBtn.onclick = function () { wakeControls(); scrollGridByPage(1); };
       playBtn.onclick = togglePlay;
       pipBtn.onclick = togglePcPip;
       fsBtn.onclick = toggleFullscreen;
