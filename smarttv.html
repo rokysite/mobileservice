@@ -5,9 +5,7 @@
   <meta name="viewport" content="width=device-width, initial-scale=1.0">
   <meta name="referrer" content="strict-origin-when-cross-origin">
   <title>RCC TV</title>
-  <!-- HLS (.m3u8) স্ট্রিম প্লেয়ার -->
   <script src="https://cdn.jsdelivr.net/npm/hls.js@1.5.17/dist/hls.min.js"></script>
-  <!-- YouTube অফিসিয়াল IFrame Player API -->
   <script src="https://www.youtube.com/iframe_api"></script>
   <style>
     * { box-sizing: border-box; margin: 0; padding: 0; }
@@ -24,7 +22,8 @@
     body.input-tv * {
       cursor: none !important;
     }
-    .tv-focus {
+    .tv-focus,
+    .mim-focus {
       outline: 3px solid #38bdf8 !important;
       outline-offset: 2px !important;
       background: #1e293b !important;
@@ -74,7 +73,7 @@
       border: 1px solid #2b323f;
       border-radius: 6px;
       overflow: hidden;
-      align-items: start;
+      align-items: stretch;
     }
     .player-box {
       width: 100%;
@@ -85,6 +84,9 @@
       display: flex;
       flex-direction: column;
       align-self: start;
+      position: sticky;
+      top: 0;
+      flex-shrink: 0;
     }
     .now-bar {
       flex: 0 0 auto;
@@ -139,7 +141,6 @@
       overflow: hidden;
       touch-action: manipulation;
     }
-    /* নেটিভ ভিডিও, এম্বেড ফ্রেম ও ইউটিউব প্লেয়ার কন্টেইনার */
     video, iframe, .yt-holder, .yt-holder iframe {
       position: absolute;
       top: 0;
@@ -175,7 +176,7 @@
       position: absolute;
       left: 0;
       right: 0;
-      bottom: 44px;
+      bottom: 24px;
       overflow: hidden;
       white-space: nowrap;
       pointer-events: none;
@@ -187,16 +188,12 @@
     }
     .ticker-track {
       display: inline-block;
-      padding-left: 100%;
+      will-change: transform;
       color: #ffffff;
       font-size: 15px;
       font-weight: 700;
       text-shadow: 0 1px 3px rgba(0, 0, 0, 0.95), 0 0 8px rgba(0, 0, 0, 0.85);
-      animation: tickerScroll 28s linear 1;
-    }
-    @keyframes tickerScroll {
-      0% { transform: translate3d(0, 0, 0); }
-      100% { transform: translate3d(-100%, 0, 0); }
+      transform: translate3d(0, 0, 0);
     }
     .ctrl-bar {
       position: absolute;
@@ -287,6 +284,8 @@
       -webkit-overflow-scrolling: touch;
       padding: 2px;
       align-content: start;
+      overflow-anchor: none;
+      overscroll-behavior: contain;
     }
     .ch-card {
       background: #232934;
@@ -378,7 +377,7 @@
     }
     body.tv-fs .ticker-overlay {
       z-index: 2147483635;
-      bottom: 54px;
+      bottom: 24px;
     }
     body.tv-fs .osd,
     body.tv-fs .ctrl-bar {
@@ -415,11 +414,8 @@
         </div>
         <div class="screen-wrap" id="screenWrap">
           <div class="osd" id="osd"></div>
-          <!-- ১. সরাসরি HLS / MP4 প্লেয়ার -->
           <video id="video" autoplay playsinline></video>
-          <!-- ২. অফিসিয়াল YouTube প্লেয়ার কন্টেইনার -->
           <div id="ytPlayerHolder" class="yt-holder"></div>
-          <!-- ৩. Facebook ও অন্যান্য এম্বেড প্লেয়ার -->
           <iframe id="embedFrame" referrerpolicy="strict-origin-when-cross-origin" allow="autoplay; fullscreen; encrypted-media; picture-in-picture; web-share" allowfullscreen></iframe>
 
           <div class="ticker-overlay" id="tickerOverlay">
@@ -455,17 +451,16 @@
       var TICKER_INTERVAL_MS = 15 * 60 * 1000;
       var DEFAULT_TICKER_TEXT = "";
 
-      /* একাধিক চ্যানেলে একই লেখা চালাতে চাইলে channels অ্যারেতে নম্বর দিন */
+      /* কোডের ভেতরে নির্ধারিত চলার গতি (px/sec) — দূরত্ব ÷ গতি অনুযায়ী সময় লাগবে */
+      var TICKER_SPEED_PX_PER_SEC = 70;
+      var TICKER_REPEAT_COUNT = 2;
+
       var SHARED_TICKER = {
-        channels: [2, 5, ],
-        text: "রিয়াদ মোবাইল সার্ভিসিং সেন্টার- এখানে মোবাইল, কম্পিউটার ও ইলেকট্রনিক্স যন্ত্রাংশ সার্ভিস করা হয়। মোবাইল আনলক ও ফ্লাস করা হয়। যোগাযোগ- 01718167671 তুল্লাপট্টি বাজার রহনপুর।"
+        channels: [2, 4],
+        text: "মাথায় টাক নিয়ে ভাবছেন চলে আসুন রহনপুর বড় বাজার বৈইলীব্রীজ সংলগ্ণ সামনে আল্লাহর দান হেকিমী দাওয়াখানায় । আপনার যে কোন ধরনের মাথার চুল পড়ে মাথা টাক হয়ে গিয়েছে নতুন চুল গাজাচ্ছে না চলে আসুন আর দেরী নয় আল্লাহর দান হেকিমী দাওয়াখানায়  মোবাইল 01734748819"
       };
 
-      /* আলাদা আলাদা চ্যানেলে আলাদা লেখা দিতে চাইলে নিচের লিস্টে যোগ করুন */
-      var CHANNEL_TICKER_RULES = [
-        // { channel: 5, text: "৫ নম্বর চ্যানেলের আলাদা লেখা এখানে লিখুন..." },
-        // { channel: 8, text: "৮ নম্বর চ্যানেলের আলাদা লেখা এখানে লিখুন..." }
-      ];
+      var CHANNEL_TICKER_RULES = [];
 
       var FALLBACK_CHANNELS = [
         { name: "Channel 01", category: "Bangla", logo: "", url: "https://test-streams.mux.dev/x36xhzz/x36xhzz.m3u8" }
@@ -551,6 +546,12 @@
       var digitTimer = null;
       var hideControlsTimer = null;
       var tickerRepeatTimer = null;
+      var tickerRafId = null;
+      var tickerLastTs = 0;
+      var tickerPosPx = 0;
+      var tickerStartPx = 0;
+      var tickerEndPx = 0;
+      var tickerLoopsDone = 0;
       var syncTimer = null;
       var activeTickerText = "";
       var digitBuf = "";
@@ -559,6 +560,43 @@
       var isFs = false;
       var isPcPip = false;
       var pendingInitialChannel = 0;
+
+      var savedGridScrollTop = 0;
+      var userHasScrolledGrid = false;
+
+      function recordGridScroll() {
+        if (!grid) return;
+        userHasScrolledGrid = true;
+        savedGridScrollTop = grid.scrollTop;
+      }
+
+      function restoreGridScroll(forceTop) {
+        if (!grid) return;
+        if (forceTop) {
+          userHasScrolledGrid = false;
+          savedGridScrollTop = 0;
+          grid.scrollTop = 0;
+          return;
+        }
+        if (userHasScrolledGrid) {
+          grid.scrollTop = savedGridScrollTop;
+        }
+      }
+
+      if (grid) {
+        grid.addEventListener("scroll", function () {
+          savedGridScrollTop = grid.scrollTop;
+          if (grid.scrollTop > 0) userHasScrolledGrid = true;
+        }, { passive: true });
+        grid.addEventListener("touchstart", function () {
+          userHasScrolledGrid = true;
+          savedGridScrollTop = grid.scrollTop;
+        }, { passive: true });
+        grid.addEventListener("touchend", function () {
+          userHasScrolledGrid = true;
+          savedGridScrollTop = grid.scrollTop;
+        }, { passive: true });
+      }
 
       window.onYouTubeIframeAPIReady = function () {
         ytApiReady = true;
@@ -632,7 +670,7 @@
         osd.textContent = text;
         osd.style.display = "block";
         clearTimeout(osdTimer);
-        osdTimer = setTimeout(function () { osd.style.display = "none"; }, ms || 2000);
+        osdTimer = setTimeout(function () { osd.style.display = "none"; }, ms || 2200);
       }
 
       function resolveTicker(chNumber) {
@@ -654,21 +692,62 @@
         return String(DEFAULT_TICKER_TEXT || "").trim();
       }
 
+      function stopTickerAnimation() {
+        if (tickerRafId !== null) {
+          cancelAnimationFrame(tickerRafId);
+          tickerRafId = null;
+        }
+        tickerLastTs = 0;
+      }
+
       function hideTicker() {
+        stopTickerAnimation();
         tickerOverlay.className = tickerOverlay.className.replace(/\bactive\b/g, "").trim();
-        tickerTrack.style.animation = "none";
+        tickerTrack.style.transform = "translate3d(0, 0, 0)";
+      }
+
+      function measureTickerBounds() {
+        var boxWidth = tickerOverlay.clientWidth || screenWrap.clientWidth || 640;
+        var textWidth = tickerTrack.scrollWidth || tickerTrack.offsetWidth || 0;
+        tickerStartPx = boxWidth;
+        tickerEndPx = -Math.max(textWidth, 120);
+        tickerPosPx = tickerStartPx;
+        tickerTrack.style.transform = "translate3d(" + tickerStartPx + "px, 0, 0)";
+      }
+
+      function stepTickerFrame(ts) {
+        if (!activeTickerText) return hideTicker();
+        if (!tickerLastTs) tickerLastTs = ts;
+        var dt = Math.min(0.1, Math.max(0, (ts - tickerLastTs) / 1000));
+        tickerLastTs = ts;
+
+        var speed = Number(TICKER_SPEED_PX_PER_SEC);
+        if (!isFinite(speed) || speed <= 0) speed = 85;
+
+        tickerPosPx -= speed * dt;
+        if (tickerPosPx <= tickerEndPx) {
+          tickerLoopsDone += 1;
+          var maxLoops = Math.max(1, Number(TICKER_REPEAT_COUNT) || 1);
+          if (tickerLoopsDone >= maxLoops) {
+            hideTicker();
+            return;
+          }
+          measureTickerBounds();
+        } else {
+          tickerTrack.style.transform = "translate3d(" + tickerPosPx + "px, 0, 0)";
+        }
+        tickerRafId = requestAnimationFrame(stepTickerFrame);
       }
 
       function playTickerOnce() {
         if (!activeTickerText) return hideTicker();
+        stopTickerAnimation();
         tickerTrack.textContent = activeTickerText;
-        tickerTrack.style.animation = "none";
-        void tickerTrack.offsetWidth;
         if (tickerOverlay.className.indexOf("active") === -1) tickerOverlay.className = (tickerOverlay.className + " active").trim();
-        tickerTrack.style.animation = "tickerScroll 28s linear 1";
+        tickerLoopsDone = 0;
+        measureTickerBounds();
+        tickerRafId = requestAnimationFrame(stepTickerFrame);
       }
-
-      tickerTrack.addEventListener("animationend", hideTicker);
 
       function updateTickerForChannel(chNumber) {
         clearInterval(tickerRepeatTimer);
@@ -834,7 +913,7 @@
         channels = newList;
         writeCache(channels);
         renderCategories();
-        renderGrid();
+        renderGrid(false);
 
         if (!channels.length) return;
 
@@ -854,7 +933,7 @@
             setNowLogo(curCh.logo);
             nowPlaying.textContent = String(safeIdx + 1).padStart(2, "0") + " - " + cleanChannelName(curCh.name, safeIdx + 1);
           }
-          renderGrid();
+          renderGrid(false);
         }
       }
 
@@ -907,21 +986,14 @@
         }
       });
 
-      /* যে চ্যানেলটি প্লে হচ্ছে, সেটিকে লিস্টের সবার উপরে রেখে ভিজিবল লিস্ট তৈরি */
       function getVisibleChannels() {
-        var activeItem = null;
-        var restList = [];
+        var list = [];
         for (var i = 0; i < channels.length; i++) {
           var matchesCat = (activeCategory === "All" || channels[i].category.toLowerCase() === activeCategory.toLowerCase());
-          if (i === currentIndex && hasStartedPlayback) {
-            activeItem = { ch: channels[i], globalIdx: i };
-          } else if (matchesCat) {
-            restList.push({ ch: channels[i], globalIdx: i });
+          if (matchesCat || (i === currentIndex && hasStartedPlayback)) {
+            list.push({ ch: channels[i], globalIdx: i });
           }
         }
-        var list = [];
-        if (activeItem) list.push(activeItem);
-        for (var j = 0; j < restList.length; j++) list.push(restList[j]);
         return list;
       }
 
@@ -946,7 +1018,7 @@
               wakeControls();
               activeCategory = catName;
               renderCategories();
-              renderGrid();
+              renderGrid(true);
               focusFirstElement();
             };
             frag.appendChild(b);
@@ -961,6 +1033,7 @@
         card.type = "button";
         card.className = "ch-card" + (item.globalIdx === currentIndex && hasStartedPlayback ? " playing" : "");
         card.setAttribute("data-global-idx", String(item.globalIdx));
+        card.setAttribute("data-ch-no", String(item.globalIdx + 1));
 
         var topEl = document.createElement("div");
         topEl.className = "ch-top";
@@ -990,13 +1063,15 @@
         card.appendChild(topEl);
         card.appendChild(nameEl);
         card.onclick = function () {
+          recordGridScroll();
           wakeControls();
           playChannel(item.globalIdx, false);
         };
         return card;
       }
 
-      function renderGrid() {
+      function renderGrid(resetScrollToTop) {
+        var prevScroll = userHasScrolledGrid ? savedGridScrollTop : (grid ? grid.scrollTop : 0);
         var vis = getVisibleChannels();
         countInfo.textContent = activeCategory + ": " + vis.length + "/" + channels.length;
         grid.innerHTML = "";
@@ -1012,16 +1087,39 @@
           frag.appendChild(createCardElement(vis[i]));
         }
         grid.appendChild(frag);
-        grid.scrollTop = 0;
+
+        if (resetScrollToTop) {
+          restoreGridScroll(true);
+        } else {
+          var targetPos = userHasScrolledGrid ? savedGridScrollTop : prevScroll;
+          grid.scrollTop = targetPos;
+          setTimeout(function () {
+            if (grid) grid.scrollTop = targetPos;
+          }, 30);
+        }
       }
 
       function highlightPlaying() {
-        renderGrid();
+        var curTop = userHasScrolledGrid ? savedGridScrollTop : (grid ? grid.scrollTop : 0);
+        var cards = grid ? grid.querySelectorAll(".ch-card") : [];
+        for (var i = 0; i < cards.length; i++) {
+          var c = cards[i];
+          var gIdx = parseInt(c.getAttribute("data-global-idx") || "-1", 10);
+          var isPlay = (gIdx === currentIndex && hasStartedPlayback);
+          if (isPlay) {
+            if (c.className.indexOf("playing") === -1) c.className = (c.className + " playing").trim();
+          } else {
+            c.className = c.className.replace(/\bplaying\b/g, "").trim();
+          }
+        }
+        if (grid) {
+          grid.scrollTop = curTop;
+          setTimeout(function () {
+            if (grid) grid.scrollTop = curTop;
+          }, 30);
+        }
       }
 
-      /* =====================================================================
-         YouTube IFrame Player API + Facebook Video Player শনাক্তকরণ ও মাউন্টিং
-         ===================================================================== */
       function parseYouTubeSpec(rawUrl) {
         var u = String(rawUrl || "").trim();
         if (!/youtube\.com|youtu\.be/i.test(u)) return null;
@@ -1097,9 +1195,7 @@
           events: {
             onReady: function (ev) {
               setStatusLabel("YOUTUBE");
-              try {
-                ev.target.playVideo();
-              } catch (_e) {}
+              try { ev.target.playVideo(); } catch (_e) {}
               syncButtons();
             },
             onStateChange: function (ev) {
@@ -1236,6 +1332,10 @@
 
       function playChannel(globalIdx, _isAuto) {
         if (!channels.length) return;
+        if (grid) {
+          savedGridScrollTop = grid.scrollTop;
+          if (grid.scrollTop > 0) userHasScrolledGrid = true;
+        }
         hasStartedPlayback = true;
         var total = channels.length;
         currentIndex = ((globalIdx % total) + total) % total;
@@ -1247,7 +1347,7 @@
         setStatusLabel("LOADING");
         setNowLogo(ch.logo);
         nowPlaying.textContent = String(chNum).padStart(2, "0") + " - " + cleanTitle;
-        showOsd(String(chNum).padStart(2, "0") + " - " + cleanTitle);
+        showOsd("CH " + String(chNum).padStart(2, "0") + " - " + cleanTitle, 2400);
         updateTickerForChannel(chNum);
         highlightPlaying();
         saveLastChannel(chNum);
@@ -1255,7 +1355,6 @@
 
         destroyHls();
 
-        // ১. YouTube লিংক বা প্লেলিস্ট হলে অফিসিয়াল YouTube প্লেয়ার ভেতরে চালু হবে
         var ytSpec = parseYouTubeSpec(ch.url);
         if (ytSpec) {
           mountYouTubePlayer(ytSpec);
@@ -1263,7 +1362,6 @@
           return;
         }
 
-        // ২. Facebook বা অন্যান্য ওয়েব এম্বেড হলে Facebook প্লেয়ার ভেতরে চালু হবে
         var embedUrl = getFacebookOrOtherEmbedUrl(ch.url);
         if (embedUrl) {
           isEmbed = true;
@@ -1279,7 +1377,6 @@
           return;
         }
 
-        // ৩. সরাসরি .m3u8 / .mp4 স্ট্রিম
         isEmbed = false;
         isYouTubeMode = false;
         embedFrame.removeAttribute("src");
@@ -1313,7 +1410,8 @@
       }
 
       function stepChannel(delta) {
-        if (channels.length) playChannel(currentIndex + delta, false);
+        if (!channels.length) return;
+        playChannel(currentIndex + delta, false);
       }
 
       function syncButtons() {
@@ -1432,6 +1530,9 @@
         syncButtons();
         wakeControls();
         if (isFs) focusElement(fsBtn);
+        if (activeTickerText && tickerOverlay.className.indexOf("active") !== -1) {
+          measureTickerBounds();
+        }
       }
 
       function handleOrientationChange() {
@@ -1472,9 +1573,13 @@
         }
         if (!isFs) {
           var catBtns = catRow.querySelectorAll("button");
-          for (var i = 0; i < catBtns.length; i++) list.push(catBtns[i]);
+          for (var i = 0; i < catBtns.length; i++) {
+            if (catBtns[i].offsetParent !== null) list.push(catBtns[i]);
+          }
           var cards = grid.querySelectorAll(".ch-card");
-          for (var k = 0; k < cards.length; k++) list.push(cards[k]);
+          for (var k = 0; k < cards.length; k++) {
+            if (cards[k].offsetParent !== null) list.push(cards[k]);
+          }
         }
         return list;
       }
@@ -1487,23 +1592,26 @@
             var tRect = target.getBoundingClientRect();
             if (tRect.top < gRect.top) grid.scrollTop -= (gRect.top - tRect.top + 8);
             else if (tRect.bottom > gRect.bottom) grid.scrollTop += (tRect.bottom - gRect.bottom + 8);
+            savedGridScrollTop = grid.scrollTop;
+            if (grid.scrollTop > 0) userHasScrolledGrid = true;
           } else if (catRow && catRow.contains(target)) {
             var cRect = catRow.getBoundingClientRect();
             var ctRect = target.getBoundingClientRect();
             if (ctRect.top < cRect.top) catRow.scrollTop -= (cRect.top - ctRect.top + 4);
             else if (ctRect.bottom > cRect.bottom) catRow.scrollTop += (ctRect.bottom - cRect.bottom + 4);
           }
-          target.scrollIntoView({ block: "nearest", inline: "nearest" });
         } catch (_e) {}
       }
 
       function focusElement(target) {
         if (!target) return;
-        var prev = document.querySelectorAll(".tv-focus");
-        for (var i = 0; i < prev.length; i++) prev[i].className = prev[i].className.replace(/\btv-focus\b/g, "").trim();
+        var prev = document.querySelectorAll(".tv-focus, .mim-focus");
+        for (var i = 0; i < prev.length; i++) {
+          prev[i].className = prev[i].className.replace(/\btv-focus\b|\bmim-focus\b/g, " ").replace(/\s{2,}/g, " ").trim();
+        }
         focusedEl = target;
         target.className = (target.className + " tv-focus").trim();
-        try { target.focus(); } catch (_e) {}
+        try { target.focus({ preventScroll: true }); } catch (_e) { try { target.focus(); } catch (_e2) {} }
         ensureInScrollContainer(target);
       }
 
@@ -1530,8 +1638,11 @@
           if (el === focusedEl) continue;
           var r = el.getBoundingClientRect();
           if (r.width === 0 || r.height === 0) continue;
-          var dx = (r.left + r.width / 2) - cx;
-          var dy = (r.top + r.height / 2) - cy;
+          var tx = r.left + r.width / 2;
+          var ty = r.top + r.height / 2;
+          var dx = tx - cx;
+          var dy = ty - cy;
+
           if (dir === "RIGHT" && dx <= 4) continue;
           if (dir === "LEFT" && dx >= -4) continue;
           if (dir === "DOWN" && dy <= 4) continue;
@@ -1539,39 +1650,66 @@
 
           var primary = (dir === "LEFT" || dir === "RIGHT") ? Math.abs(dx) : Math.abs(dy);
           var secondary = (dir === "LEFT" || dir === "RIGHT") ? Math.abs(dy) : Math.abs(dx);
-          var score = primary + secondary * 2.5;
+          var score = primary + secondary * 2.2;
           if (score < bestScore) { bestScore = score; best = el; }
         }
 
-        if (best) focusElement(best);
-        else {
-          var idx = list.indexOf(focusedEl);
-          focusElement(dir === "RIGHT" || dir === "DOWN" ? list[(idx + 1) % list.length] : list[(idx - 1 + list.length) % list.length]);
+        if (best) {
+          focusElement(best);
+        } else if (dir === "DOWN" && grid && grid.scrollTop + grid.clientHeight < grid.scrollHeight - 4) {
+          grid.scrollTop += 120;
+          recordGridScroll();
+        } else if (dir === "UP" && grid && grid.scrollTop > 0) {
+          grid.scrollTop = Math.max(0, grid.scrollTop - 120);
+          recordGridScroll();
         }
       }
 
       function scrollGridByPage(dir) {
         if (!grid) return;
         var step = Math.max(120, Math.floor(grid.clientHeight * 0.8));
-        grid.scrollTop += dir * step;
-        var cards = grid.querySelectorAll(".ch-card");
-        if (!cards.length) return;
-        var gRect = grid.getBoundingClientRect();
-        for (var i = 0; i < cards.length; i++) {
-          var r = cards[i].getBoundingClientRect();
-          if (r.bottom > gRect.top + 4 && r.top < gRect.bottom - 4) { focusElement(cards[i]); break; }
-        }
+        grid.scrollTop = Math.max(0, Math.min(grid.scrollHeight - grid.clientHeight, grid.scrollTop + dir * step));
+        recordGridScroll();
       }
 
       playBtn.onclick = togglePlay;
       pipBtn.onclick = togglePcPip;
       fsBtn.onclick = toggleFullscreen;
 
+      function isChannelUpKey(code, key) {
+        return code === 166 || code === 427 || code === 222 || code === 10 ||
+          key === "ChannelUp" || key === "CH+" || key === "Ch+" || key === "MediaTrackNext";
+      }
+
+      function isChannelDownKey(code, key) {
+        return code === 167 || code === 428 || code === 223 || code === 11 ||
+          key === "ChannelDown" || key === "CH-" || key === "Ch-" || key === "MediaTrackPrevious";
+      }
+
       document.addEventListener("keydown", function (e) {
         if (!isPcBrowser) setInputMode("tv");
         wakeControls();
         var code = e.keyCode || e.which || 0;
         var key = e.key || "";
+
+        if (isChannelUpKey(code, key)) {
+          e.preventDefault();
+          stepChannel(1);
+          return;
+        }
+        if (isChannelDownKey(code, key)) {
+          e.preventDefault();
+          stepChannel(-1);
+          return;
+        }
+
+        if (!isFs) {
+          if (code === 33 || key === "PageUp") { e.preventDefault(); scrollGridByPage(-1); return; }
+          if (code === 34 || key === "PageDown") { e.preventDefault(); scrollGridByPage(1); return; }
+        } else {
+          if (code === 33 || key === "PageUp") { e.preventDefault(); stepChannel(1); return; }
+          if (code === 34 || key === "PageDown") { e.preventDefault(); stepChannel(-1); return; }
+        }
 
         if (key === "Tab" || code === 9) {
           e.preventDefault();
@@ -1582,18 +1720,8 @@
           }
           return;
         }
-        if (code === 33 || key === "PageUp" || code === 167 || code === 428 || code === 223 || code === 11 || key === "ChannelDown" || key === "CH-" || key === "Ch-") {
-          e.preventDefault(); scrollGridByPage(-1); return;
-        }
-        if (code === 34 || key === "PageDown" || code === 166 || code === 427 || code === 222 || code === 10 || key === "ChannelUp" || key === "CH+" || key === "Ch+") {
-          e.preventDefault(); scrollGridByPage(1); return;
-        }
-        if (key === "ArrowUp" || code === 38) {
-          e.preventDefault(); if (grid && grid.scrollTop > 0) grid.scrollTop -= 90; moveDirectionalFocus("UP"); return;
-        }
-        if (key === "ArrowDown" || code === 40) {
-          e.preventDefault(); if (grid) grid.scrollTop += 90; moveDirectionalFocus("DOWN"); return;
-        }
+        if (key === "ArrowUp" || code === 38) { e.preventDefault(); moveDirectionalFocus("UP"); return; }
+        if (key === "ArrowDown" || code === 40) { e.preventDefault(); moveDirectionalFocus("DOWN"); return; }
         if (key === "ArrowLeft" || code === 37) { e.preventDefault(); moveDirectionalFocus("LEFT"); return; }
         if (key === "ArrowRight" || code === 39) { e.preventDefault(); moveDirectionalFocus("RIGHT"); return; }
         if (key === "Enter" || code === 13 || code === 23 || code === 66) {
