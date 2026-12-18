@@ -3,7 +3,7 @@
 <head>
   <meta charset="UTF-8">
   <meta name="viewport" content="width=device-width, initial-scale=1.0">
-  <meta name="referrer" content="strict-origin-when-cross-origin">
+  <meta name="referrer" content="no-referrer-when-downgrade">
   <title>RCC TV</title>
   <script src="https://cdn.jsdelivr.net/npm/hls.js@1.5.17/dist/hls.min.js"></script>
   <script src="https://www.youtube.com/iframe_api"></script>
@@ -416,7 +416,7 @@
           <div class="osd" id="osd"></div>
           <video id="video" autoplay playsinline></video>
           <div id="ytPlayerHolder" class="yt-holder"></div>
-          <iframe id="embedFrame" referrerpolicy="strict-origin-when-cross-origin" allow="autoplay; fullscreen; encrypted-media; picture-in-picture; web-share" allowfullscreen></iframe>
+          <iframe id="embedFrame" referrerpolicy="no-referrer-when-downgrade" allow="autoplay; fullscreen; encrypted-media; picture-in-picture; web-share" allowfullscreen></iframe>
 
           <div class="ticker-overlay" id="tickerOverlay">
             <div class="ticker-track" id="tickerTrack"></div>
@@ -443,7 +443,7 @@
 
   <script>
     (function () {
-      var GAS_WEB_APP_URL = "https://script.google.com/macros/s/AKfycbyKjWZd9Vdeky_48EZIVlEAiV93qjZNYrv3xhHXotlOqozcB6FOCTnTBw8hJae650C85g/exec";
+      var GAS_WEB_APP_URL = "https://script.google.com/macros/s/AKfycbw-2O4r34Jjsp4vx9bYyRu2FGELi3J5G-RThH345mh2tNcw4MYx0jPlfNY4kw4T5aKCNQ/exec";
       var CACHE_KEY = "rokysmart_tv_channels_v17";
       var SYNC_INTERVAL_MINUTES = 5;
       var NUMBER_DELAY_MS = 900;
@@ -451,9 +451,9 @@
       var TICKER_INTERVAL_MS = 15 * 60 * 1000;
       var DEFAULT_TICKER_TEXT = "";
 
-      /* কোডের ভেতরে নির্ধারিত চলার গতি (px/sec) — দূরত্ব ÷ গতি অনুযায়ী সময় লাগবে */
-      var TICKER_SPEED_PX_PER_SEC = 70;
-      var TICKER_REPEAT_COUNT = 2;
+      /* চলমান গতি (px/sec) — দূরত্ব ÷ গতি অনুযায়ী সময় লাগবে */
+      var TICKER_SPEED_PX_PER_SEC = 85;
+      var TICKER_REPEAT_COUNT = 1;
 
       var SHARED_TICKER = {
         channels: [2, 4],
@@ -1320,15 +1320,24 @@
       video.addEventListener("pause", function () { if (!video.ended) setStatusLabel("PAUSED"); syncButtons(); });
       video.addEventListener("error", function () {
         if (isEmbed) return;
-        var curUrl = video.currentSrc || video.src || "";
+        var curUrl = video.currentSrc || video.src || activeUrl || "";
         if (curUrl && !isDirectMediaUrl(curUrl)) {
           isEmbed = true;
           video.style.display = "none";
           embedFrame.style.display = "block";
           embedFrame.src = curUrl;
           setStatusLabel("FRAME");
+        } else {
+          setStatusLabel("ERROR");
         }
       });
+
+      function startNativeVideo(url, label) {
+        video.src = url;
+        var p = video.play();
+        if (p && p.catch) p.catch(function () {});
+        setStatusLabel(label || "NATIVE");
+      }
 
       function playChannel(globalIdx, _isAuto) {
         if (!channels.length) return;
@@ -1343,7 +1352,7 @@
         var chNum = currentIndex + 1;
         var cleanTitle = cleanChannelName(ch.name, chNum);
 
-        activeUrl = ch.url;
+        activeUrl = String(ch.url || "").trim();
         setStatusLabel("LOADING");
         setNowLogo(ch.logo);
         nowPlaying.textContent = String(chNum).padStart(2, "0") + " - " + cleanTitle;
@@ -1355,14 +1364,14 @@
 
         destroyHls();
 
-        var ytSpec = parseYouTubeSpec(ch.url);
+        var ytSpec = parseYouTubeSpec(activeUrl);
         if (ytSpec) {
           mountYouTubePlayer(ytSpec);
           syncButtons();
           return;
         }
 
-        var embedUrl = getFacebookOrOtherEmbedUrl(ch.url);
+        var embedUrl = getFacebookOrOtherEmbedUrl(activeUrl);
         if (embedUrl) {
           isEmbed = true;
           isYouTubeMode = false;
@@ -1372,7 +1381,7 @@
           void embedFrame.offsetWidth;
           embedFrame.src = embedUrl;
           startFbKeepAlive(embedUrl);
-          setStatusLabel(/facebook\.com|fb\.watch/i.test(ch.url) ? "FACEBOOK" : "EMBED");
+          setStatusLabel(/facebook\.com|fb\.watch/i.test(activeUrl) ? "FACEBOOK" : "EMBED");
           syncButtons();
           return;
         }
@@ -1383,28 +1392,36 @@
         embedFrame.style.display = "none";
         video.style.display = "block";
 
-        if (ch.url.toLowerCase().indexOf(".m3u8") !== -1 && window.Hls && window.Hls.isSupported()) {
+        var isHls = activeUrl.toLowerCase().indexOf(".m3u8") !== -1;
+        if (isHls && window.Hls && window.Hls.isSupported()) {
+          var triedNativeFallback = false;
           hls = new window.Hls({
             enableWorker: true,
             lowLatencyMode: false,
             backBufferLength: 30
           });
-          hls.loadSource(ch.url);
+          hls.loadSource(activeUrl);
           hls.attachMedia(video);
           hls.on(window.Hls.Events.MANIFEST_PARSED, function () {
             var p = video.play();
             if (p && p.catch) p.catch(function () {});
           });
           hls.on(window.Hls.Events.ERROR, function (_evt, data) {
-            if (data && data.fatal) {
-              setStatusLabel("ERROR");
-              try { hls.startLoad(); } catch (_r) {}
+            if (!data || !data.fatal) return;
+            if (data.type === window.Hls.ErrorTypes.NETWORK_ERROR && !triedNativeFallback) {
+              triedNativeFallback = true;
+              try { hls.destroy(); } catch (_e) {}
+              hls = null;
+              startNativeVideo(activeUrl, "NATIVE");
+              return;
             }
+            if (data.type === window.Hls.ErrorTypes.MEDIA_ERROR) {
+              try { hls.recoverMediaError(); return; } catch (_m) {}
+            }
+            setStatusLabel("ERROR");
           });
         } else {
-          video.src = ch.url;
-          var p2 = video.play();
-          if (p2 && p2.catch) p2.catch(function () {});
+          startNativeVideo(activeUrl, "LIVE");
         }
         syncButtons();
       }
